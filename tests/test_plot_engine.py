@@ -9,7 +9,7 @@ from matplotlib.figure import Figure
 
 from pygra.dataset import DataSet
 from pygra.constants import DEFAULT_STYLE_SETTINGS
-from pygra.plot_engine import render_plot
+from pygra.plot_engine import check_mathtext, render_plot
 
 
 def make_dataset(arr: np.ndarray) -> DataSet:
@@ -157,3 +157,18 @@ class TestErrorStyleRendering:
         fig, ax = render(dw)
         poly = ax.collections[0]
         assert poly.get_alpha() == pytest.approx(0.6)
+
+
+# ---------------------------------------------------------------------------
+# check_mathtext
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("text, expected", [
+    (r"$\Delta F$", True),
+    (r"$\DELTA F$", False),
+    ("plain text", True),
+    ("k_B T", True),
+    ("$x^2", True),          # odd number of $ -> plain text
+])
+def test_check_mathtext(text, expected):
+    assert check_mathtext(text) is expected

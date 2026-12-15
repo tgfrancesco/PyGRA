@@ -20,6 +20,7 @@ from PyQt5.QtGui import QKeySequence, QIcon, QDesktopServices
 
 import matplotlib
 matplotlib.use("Qt5Agg")
+import matplotlib.text  # noqa: E402
 from matplotlib.backend_bases import MouseButton
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
@@ -1582,7 +1583,40 @@ class MainWindow(QMainWindow):
         self._pct_text_artists = result["pct_texts"]
         self._annot_artists    = result["annot_artists"]
 
-        self.canvas.draw()
+        self._report_mathtext_errors(result.get("mathtext_errors", []))
+
+        try:
+            self.canvas.draw()
+        except ValueError as e:
+            # safety net: some text still failed to parse; show it literally
+            QMessageBox.critical(
+                self, "Rendering error",
+                f"The figure could not be drawn:\n{e}\n\n"
+                "Math formatting has been disabled for all text.")
+            for t in self.fig.findobj(matplotlib.text.Text):
+                t.set_parse_math(False)
+            self.canvas.draw()
+
+    def _report_mathtext_errors(self, errors):
+        """Warn (non-blocking) about user strings with unparseable mathtext."""
+        if not errors:
+            self._last_mathtext_errors = []
+            self.statusBar().clearMessage()
+            return
+        quoted = ", ".join(f'"{t}"' for t in errors)
+        msg = (f"Could not parse math in: {quoted}. Mathtext is case-sensitive, "
+               "e.g. \\Delta not \\DELTA. The text is shown unformatted.")
+        self.statusBar().showMessage(msg)
+        # _plot() runs on every edit: pop up the dialog only when the set
+        # of offending strings changes
+        if errors == getattr(self, "_last_mathtext_errors", []):
+            return
+        self._last_mathtext_errors = list(errors)
+        box = QMessageBox(QMessageBox.Warning, "Invalid math text", msg,
+                          QMessageBox.Ok, self)
+        box.setModal(False)
+        box.setAttribute(Qt.WA_DeleteOnClose)
+        box.show()
 
     def _save_figure(self):
         path, _ = QFileDialog.getSaveFileName(

@@ -174,6 +174,32 @@ def _parse_interleaved(argv: list) -> dict:
     return {"files": files, "load": load, "downsampling": downsampling}
 
 
+def _gui_excepthook(exc_type, exc_value, exc_tb):
+    """
+    Report uncaught exceptions in a dialog instead of letting PyQt5 abort.
+
+    The traceback is also written to stderr.  KeyboardInterrupt is passed
+    to the default hook.
+    """
+    if issubclass(exc_type, KeyboardInterrupt):
+        sys.__excepthook__(exc_type, exc_value, exc_tb)
+        return
+    import traceback
+    tb = "".join(traceback.format_exception(exc_type, exc_value, exc_tb))
+    sys.stderr.write(tb)
+    try:
+        from PyQt5.QtWidgets import QApplication, QMessageBox
+        if QApplication.instance() is None:
+            return
+        box = QMessageBox(QMessageBox.Critical, "Unexpected error",
+                          f"{exc_type.__name__}: {exc_value}")
+        box.setDetailedText(tb)
+        box.exec_()
+    except Exception:
+        # never let the hook itself raise
+        pass
+
+
 def main():
     """
     Entry point for the ``pygra`` command-line interface.
@@ -191,6 +217,7 @@ def main():
 
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
+    sys.excepthook = _gui_excepthook
 
     # search for icon in logo/ subfolder first, then package root
     pkg_root = os.path.dirname(os.path.dirname(__file__))

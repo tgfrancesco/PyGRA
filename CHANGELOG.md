@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.1] - 2026-12-15
+
+### Fixed
+- Invalid mathtext in labels (e.g. `\DELTA` instead of `\Delta`) no longer
+  crashes the application: the text is shown unformatted and a warning
+  explains the error
+- Unhandled exceptions are now reported in a dialog instead of closing PyGRA
+
 ## [0.10.0] - 2026-11-27
 
 ### Added

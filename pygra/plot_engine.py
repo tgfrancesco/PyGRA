@@ -9,7 +9,29 @@ variables from the returned dict.
 import sys
 
 import numpy as np
+from matplotlib.mathtext import MathTextParser
 from matplotlib.ticker import AutoMinorLocator, MultipleLocator
+
+_MATHTEXT_PARSER = MathTextParser("agg")
+
+
+def check_mathtext(text: str) -> bool:
+    """
+    Return True if *text* can be rendered by matplotlib, False otherwise.
+
+    Strings without an even, non-zero number of unescaped ``$`` signs are
+    plain text (matplotlib does not parse them as math) and return True.
+    """
+    if not text:
+        return True
+    n_dollars = text.count("$") - text.count(r"\$")
+    if n_dollars == 0 or n_dollars % 2:
+        return True
+    try:
+        _MATHTEXT_PARSER.parse(text, dpi=72)
+    except ValueError:
+        return False
+    return True
 
 
 def render_plot(fig, ax, dataset_widgets, fit_layers, annotations,
@@ -63,11 +85,22 @@ def render_plot(fig, ax, dataset_widgets, fit_layers, annotations,
         ``"pct_texts"``      — list of :class:`~matplotlib.text.Text` artists
         ``"annot_artists"``  — list of :class:`~matplotlib.text.Text` artists
         ``"ax2"``            — the right y-axis, or ``None``
+        ``"mathtext_errors"`` — list of user strings whose mathtext could not
+        be parsed; these are drawn literally (``parse_math=False``)
     """
     ss = style_settings
     pct_texts     = []
     annot_artists = []
     legend        = None
+    mathtext_errors = []
+
+    def _math_ok(text):
+        """Check *text*; record it if its mathtext is invalid."""
+        if check_mathtext(text):
+            return True
+        if text not in mathtext_errors:
+            mathtext_errors.append(text)
+        return False
 
     if ax2 is None and axis_settings.get("right_yaxis", False):
         ax2 = ax.twinx()
@@ -253,11 +286,21 @@ def render_plot(fig, ax, dataset_widgets, fit_layers, annotations,
     _title_fw = "bold" if ss.get("title_bold",  False) else "normal"
     _tick_fw  = "bold" if ss.get("tick_bold",   False) else "normal"
 
-    if axis_settings.get("xl"):    ax.set_xlabel(axis_settings["xl"],    fontsize=ss["label_fs"], fontweight=_lbl_fw)
-    if axis_settings.get("yl"):    ax.set_ylabel(axis_settings["yl"],    fontsize=ss["label_fs"], fontweight=_lbl_fw)
-    if axis_settings.get("title"): ax.set_title(axis_settings["title"],  fontsize=ss["title_fs"], fontweight=_title_fw)
+    def _text_kw(text):
+        return {} if _math_ok(text) else {"parse_math": False}
+
+    if axis_settings.get("xl"):
+        xl = axis_settings["xl"]
+        ax.set_xlabel(xl, fontsize=ss["label_fs"], fontweight=_lbl_fw, **_text_kw(xl))
+    if axis_settings.get("yl"):
+        yl = axis_settings["yl"]
+        ax.set_ylabel(yl, fontsize=ss["label_fs"], fontweight=_lbl_fw, **_text_kw(yl))
+    if axis_settings.get("title"):
+        title = axis_settings["title"]
+        ax.set_title(title, fontsize=ss["title_fs"], fontweight=_title_fw, **_text_kw(title))
     if ax2 is not None and axis_settings.get("right_ylabel"):
-        ax2.set_ylabel(axis_settings["right_ylabel"], fontsize=ss["label_fs"], fontweight=_lbl_fw)
+        ryl = axis_settings["right_ylabel"]
+        ax2.set_ylabel(ryl, fontsize=ss["label_fs"], fontweight=_lbl_fw, **_text_kw(ryl))
 
     ax.tick_params(labelsize=ss["tick_fs"])
     for lbl in ax.get_xticklabels() + ax.get_yticklabels():
@@ -323,11 +366,16 @@ def render_plot(fig, ax, dataset_widgets, fit_layers, annotations,
                 leg.set_bbox_to_anchor(legend_pos, transform=ax.transAxes)
                 leg._loc = 6  # "center left" as anchor reference
             legend = leg
+            # series / fit labels are user-supplied: show bad mathtext literally
+            for t in leg.get_texts():
+                if not _math_ok(t.get_text()):
+                    t.set_parse_math(False)
 
     # ---- text annotations ----
     for ann in annotations:
         txt = ax.text(
             ann["x"], ann["y"], ann["text"],
+            **_text_kw(ann["text"]),
             transform=ax.transAxes,
             fontsize=ann.get("fontsize", 12),
             color=ann.get("color", "#000000"),
@@ -342,4 +390,5 @@ def render_plot(fig, ax, dataset_widgets, fit_layers, annotations,
         "pct_texts":     pct_texts,
         "annot_artists": annot_artists,
         "ax2":           ax2,
+        "mathtext_errors": mathtext_errors,
     }
