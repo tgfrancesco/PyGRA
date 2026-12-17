@@ -69,10 +69,48 @@ def edit_label(win, text="time"):
 
 
 def starred(win):
-    """Whether the title has the asterisk, once the debounce has elapsed."""
-    from PyQt5.QtTest import QTest
-    QTest.qWait(win._modified_timer.interval() + 50)
+    """
+    Whether the title has the asterisk.
+
+    Refreshes it now instead of waiting for the debounce timer, which may
+    be late on a slow machine; test_title_is_refreshed_by_the_timer covers
+    the timer.
+    """
+    win._update_modified()
     return win.windowTitle().startswith("*")
+
+
+def wait_until(condition, timeout_ms=10_000):
+    """Process events until *condition* holds; return whether it did."""
+    from PyQt5.QtCore import QElapsedTimer
+    from PyQt5.QtTest import QTest
+    clock = QElapsedTimer()
+    clock.start()
+    while not condition() and clock.elapsed() < timeout_ms:
+        QTest.qWait(20)
+    return condition()
+
+
+def test_title_is_refreshed_by_the_timer(saved, data_file):
+    """Every kind of change schedules the refresh, and the refresh arrives."""
+    timer = saved._modified_timer
+    assert timer.isSingleShot() and timer.interval() == 300
+    for change in (lambda: edit_label(saved),
+                   saved._undo,
+                   saved._redo,
+                   lambda: saved._load_file(data_file),
+                   saved.dataset_widgets[0]._duplicate,
+                   saved._push_history):
+        timer.stop()
+        change()
+        assert timer.isActive()
+    assert not saved.windowTitle().startswith("*")      # not refreshed yet
+    assert wait_until(lambda: saved.windowTitle().startswith("*"))
+    saved.xl.setText("")                # back to what was saved...
+    for _ in range(2):                  # ...without the two added series
+        saved._close_tab(1)
+    saved._plot()
+    assert wait_until(lambda: not saved.windowTitle().startswith("*"))
 
 
 def test_no_prompt_without_data(win, dialogs):
