@@ -3,11 +3,13 @@
 from types import SimpleNamespace
 
 import matplotlib
+import matplotlib.style
 matplotlib.use("Agg")
 
 import numpy as np
 import pytest
 from matplotlib.figure import Figure
+from matplotlib.ticker import AutoMinorLocator, LogLocator, MultipleLocator
 
 from pygra.dataset import DataSet
 from pygra.constants import DEFAULT_STYLE_SETTINGS
@@ -227,12 +229,12 @@ class TestLegendOrder:
 # axis colors
 # ---------------------------------------------------------------------------
 
-def render_axes(widgets, **axis_settings):
+def render_axes(widgets, style=None, **axis_settings):
     fig = Figure()
     ax = fig.add_subplot(111)
     result = render_plot(
         fig=fig, ax=ax, dataset_widgets=widgets, fit_layers=[], annotations=[],
-        style_settings={**DEFAULT_STYLE_SETTINGS, "minor_y": 2},
+        style_settings={**DEFAULT_STYLE_SETTINGS, "minor_y": 2, **(style or {})},
         axis_settings={"right_yaxis": True, "yl": "L", "right_ylabel": "R",
                        **axis_settings},
         legend_pos=None, pct_label_positions=[],
@@ -295,3 +297,57 @@ class TestAxisColors:
     def test_auto_without_series_keeps_default(self, widgets):
         _, ax2 = render_axes(widgets[:1], right_axis_auto_color=True)
         assert axis_colors(ax2, "right") == {"#000000"}
+
+
+# ---------------------------------------------------------------------------
+# right y-axis ticks
+# ---------------------------------------------------------------------------
+
+class TestRightAxisTicks:
+    STYLE = {"major_y_right": 5.0, "minor_y_right": 4}
+
+    @pytest.fixture
+    def widgets(self, ds):
+        return [
+            FakeDatasetWidget(ds, base_cfg(color="#111111")),
+            FakeDatasetWidget(ds, base_cfg(color="#ff0000", use_right_yaxis=True)),
+        ]
+
+    def test_spacing_applied_to_right_axis_only(self, widgets):
+        ax, ax2 = render_axes(widgets, self.STYLE)
+        assert isinstance(ax2.yaxis.get_major_locator(), MultipleLocator)
+        assert np.diff(ax2.get_yticks()) == pytest.approx(5.0)
+        assert isinstance(ax2.yaxis.get_minor_locator(), AutoMinorLocator)
+        minor = ax2.get_yticks(minor=True)
+        assert np.diff(minor).min() == pytest.approx(5.0 / 4)
+        assert not isinstance(ax.yaxis.get_major_locator(), MultipleLocator)
+
+    def test_default_keeps_automatic_ticks(self, widgets):
+        _, ax2 = render_axes(widgets, {"major_y": 5.0})
+        assert not isinstance(ax2.yaxis.get_major_locator(), MultipleLocator)
+        assert len(ax2.get_yticks(minor=True)) == 0
+
+    def test_log_scale_ignores_spacing(self, widgets):
+        _, ax2 = render_axes(widgets, self.STYLE, logy_right=True)
+        assert isinstance(ax2.yaxis.get_major_locator(), LogLocator)
+        assert isinstance(ax2.yaxis.get_minor_locator(), LogLocator)
+
+    def test_minor_ticks_keep_axis_color(self, widgets):
+        _, ax2 = render_axes(widgets, self.STYLE, right_axis_auto_color=True)
+        assert len(ax2.yaxis.get_minor_ticks()) > 0
+        assert axis_colors(ax2, "right") == {"#ff0000"}
+
+    @pytest.mark.parametrize("theme", ["default", "ggplot", "bmh",
+                                       "seaborn-v0_8-darkgrid",
+                                       "seaborn-v0_8-whitegrid"])
+    def test_theme_grid_only_on_left_axis(self, widgets, theme):
+        with matplotlib.style.context(theme, after_reset=True):
+            ax, ax2 = render_axes(widgets, self.STYLE)
+        right = ax2.yaxis.get_major_ticks() + ax2.yaxis.get_minor_ticks()
+        assert not any(t.gridline.get_visible() for t in right)
+        assert all(t.gridline.get_visible() for t in ax.yaxis.get_major_ticks())
+
+    def test_no_grid_on_right_axis(self, widgets):
+        _, ax2 = render_axes(widgets, {**self.STYLE, "grid_minor": True})
+        ticks = ax2.yaxis.get_major_ticks() + ax2.yaxis.get_minor_ticks()
+        assert not any(t.gridline.get_visible() for t in ticks)

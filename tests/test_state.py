@@ -194,3 +194,64 @@ def test_appearance_axis_color_picker(qapp, monkeypatch):
     assert dlg.get_axis_colors()["left_axis_color"] == "#000000"
     dlg.axis_reset_btn["left"].click()
     assert dlg.get_axis_colors()["left_axis_color"] is None
+
+
+def test_right_axis_ticks_roundtrip(qapp, tmp_path):
+    from pygra.mainwindow import MainWindow
+
+    win = MainWindow()
+    win.style_settings.update(major_y_right=2.5, minor_y_right=4)
+    path = tmp_path / "s.json"
+    save_state(str(path), [], win._get_axis_settings(), win.style_settings)
+
+    other = MainWindow()
+    other._load_state_from_path(str(path))
+    assert other.style_settings["major_y_right"] == 2.5
+    assert other.style_settings["minor_y_right"] == 4
+
+
+def test_old_session_gets_default_right_axis_ticks(qapp, tmp_path):
+    from pygra.mainwindow import MainWindow
+
+    path = tmp_path / "old.json"
+    path.write_text('{"version": "0.10.1", "series": [], "axis_settings": {}, '
+                    '"style_settings": {"major_y": 3.0, "minor_y": 2}}')
+    win = MainWindow()
+    win.style_settings.update(major_y_right=2.5, minor_y_right=4)
+    win._load_state_from_path(str(path))
+    assert win.style_settings["major_y_right"] == 0     # auto
+    assert win.style_settings["minor_y_right"] == 0     # off
+    assert win.style_settings["major_y"] == 3.0
+    assert win.style_settings["minor_y"] == 2
+
+
+def test_style_dialog_right_axis_ticks_undo_redo(qapp, monkeypatch):
+    from pygra import mainwindow
+
+    enabled = []
+
+    class AcceptedDialog(mainwindow.StyleDialog):
+        def exec_(self):
+            enabled.append((self.major_y_right.isEnabled(),
+                            self.minor_y_right.isEnabled()))
+            self.major_y_right.setValue(2.5)
+            self.minor_y_right.setValue(4)
+            return self.Accepted
+
+    def ticks():
+        return (win.style_settings["major_y_right"],
+                win.style_settings["minor_y_right"])
+
+    monkeypatch.setattr(mainwindow, "StyleDialog", AcceptedDialog)
+    win = mainwindow.MainWindow()
+    win.style_settings.update(major_y_right=0.0, minor_y_right=0)
+    win._open_style()
+    assert ticks() == (2.5, 4)
+    win._undo()
+    assert ticks() == (0, 0)
+    win._redo()
+    assert ticks() == (2.5, 4)
+
+    win.right_yaxis.setChecked(True)
+    win._open_style()
+    assert enabled == [(False, False), (True, True)]

@@ -171,12 +171,16 @@ class StyleDialog(QDialog):
         Current style settings (see :data:`constants.DEFAULT_STYLE_SETTINGS`).
     parent : QWidget, optional
         Parent widget.
+    right_yaxis : bool, optional
+        Whether the right y-axis is enabled; its tick fields are greyed out
+        (keeping their values) when it is not.
     """
 
-    def __init__(self, settings: dict, parent=None):
+    def __init__(self, settings: dict, parent=None, right_yaxis: bool = False):
         super().__init__(parent)
         self.setWindowTitle("Style settings")
         self.settings = dict(settings)
+        self._right_yaxis = right_yaxis
         self._build()
 
     def _build(self):
@@ -201,8 +205,15 @@ class StyleDialog(QDialog):
         self.minor_y = QSpinBox(); self.minor_y.setRange(0, 20); self.minor_y.setValue(s.get("minor_y", 0)); self.minor_y.setSpecialValueText("off")
         form.addRow("Major tick spacing x:", self.major_x)
         form.addRow("Major tick spacing y:", self.major_y)
+        self.major_y_right = QDoubleSpinBox(); self.major_y_right.setRange(0, 1e9); self.major_y_right.setValue(s.get("major_y_right", 0)); self.major_y_right.setSpecialValueText("auto")
+        self.minor_y_right = QSpinBox(); self.minor_y_right.setRange(0, 20); self.minor_y_right.setValue(s.get("minor_y_right", 0)); self.minor_y_right.setSpecialValueText("off")
+        form.addRow("Major tick spacing y (right):", self.major_y_right)
         form.addRow("Minor ticks x:",        self.minor_x)
         form.addRow("Minor ticks y:",        self.minor_y)
+        form.addRow("Minor ticks y (right):", self.minor_y_right)
+        for w in (self.major_y_right, self.minor_y_right):
+            w.setEnabled(self._right_yaxis)
+            form.labelForField(w).setEnabled(self._right_yaxis)
 
         self._sep(form)
 
@@ -296,6 +307,8 @@ class StyleDialog(QDialog):
             "major_y":    self.major_y.value(),
             "minor_x":    self.minor_x.value(),
             "minor_y":    self.minor_y.value(),
+            "major_y_right": self.major_y_right.value(),
+            "minor_y_right": self.minor_y_right.value(),
             "grid_major": self.grid_major.isChecked(),
             "grid_minor": self.grid_minor.isChecked(),
             "theme":           self.theme.currentText(),

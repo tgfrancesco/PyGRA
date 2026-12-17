@@ -9,6 +9,9 @@
   in tab order ("Color axis like its series") or a color chosen manually, which
   has priority. The options are in Appearance (Series mode), are off by default,
   and are covered by undo/redo and saved in sessions
+- Style settings: "Major tick spacing y (right)" and "Minor ticks y (right)" for
+  the right y-axis, available when it is enabled and ignored when "Log y right"
+  is on. The grid still follows the left axis
 
 ### Changed
 - The data area and "Axis settings" scroll vertically when they do not fit, so
@@ -18,6 +21,10 @@
   tooltip
 - Legend entries follow the series tab order also when some series use the right
   y-axis or are histograms; fit layers come after all the series
+
+### Fixed
+- Themes with a built-in grid (ggplot, bmh, seaborn) no longer draw a second
+  grid for the right y-axis: only the left-axis grid is shown
 
 ## [0.10.1] - 2026-12-15
 

@@ -967,7 +967,8 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------
 
     def _open_style(self):
-        dlg = StyleDialog(self.style_settings, self)
+        dlg = StyleDialog(self.style_settings, self,
+                          right_yaxis=self.right_yaxis.isChecked())
         if dlg.exec_() == QDialog.Accepted:
             self._push_history()
             self.style_settings = dlg.get_settings()

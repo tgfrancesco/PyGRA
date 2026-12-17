@@ -140,7 +140,7 @@ pygra
 
 ### Right y-axis
 
-Tick **Right y-axis** in the axis settings of the left panel, then open **Appearance** for a series and tick **Use right y-axis** to draw it on the right axis. The right axis has its own label, log scale and y min/max, which appear only when it is enabled. The legend combines the entries from both axes, in tab order.
+Tick **Right y-axis** in the axis settings of the left panel, then open **Appearance** for a series and tick **Use right y-axis** to draw it on the right axis. The right axis has its own label, log scale and y min/max, which appear only when it is enabled. Its major tick spacing and minor ticks are in **View → Style settings** (ignored with a log scale); the grid follows the left axis. The legend combines the entries from both axes, in tab order.
 
 > **Note:** the right y-axis applies to line/scatter series. Histograms are always drawn on the left axis, and the log scale and limits of the left axis do not affect the right one (it has its own controls).
 

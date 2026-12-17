@@ -351,6 +351,15 @@ def render_plot(fig, ax, dataset_widgets, fit_layers, annotations,
     if ss["major_y"] > 0: ax.yaxis.set_major_locator(MultipleLocator(ss["major_y"]))
     if ss["minor_x"] > 0: ax.xaxis.set_minor_locator(AutoMinorLocator(ss["minor_x"]))
     if ss["minor_y"] > 0: ax.yaxis.set_minor_locator(AutoMinorLocator(ss["minor_y"]))
+    # linear spacing makes no sense on a log axis: keep the log locators there
+    if ax2 is not None and not axis_settings.get("logy_right"):
+        major_yr = ss.get("major_y_right", 0)
+        minor_yr = ss.get("minor_y_right", 0)
+        if major_yr > 0: ax2.yaxis.set_major_locator(MultipleLocator(major_yr))
+        if minor_yr > 0: ax2.yaxis.set_minor_locator(AutoMinorLocator(minor_yr))
+    # some themes enable the grid on every axes: keep only the left-axis one
+    if ax2 is not None:
+        ax2.grid(False, which="both")
     if ss["grid_major"]: ax.grid(True, which="major", alpha=0.35)
     if ss["grid_minor"]: ax.grid(True, which="minor", alpha=0.15, linestyle=":")
 

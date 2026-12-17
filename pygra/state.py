@@ -5,7 +5,7 @@ state.py — save and load application state as JSON
 import json
 import numpy as np
 
-from .constants import DEFAULT_AXIS_COLORS
+from .constants import DEFAULT_AXIS_COLORS, DEFAULT_STYLE_SETTINGS
 
 
 def save_state(path: str, dataset_widgets: list, axis_settings: dict,
@@ -82,8 +82,9 @@ def load_state(path: str) -> dict:
         v0.10.1 or later, ``"series_style"``, ``"hist_style"``, and
         ``"hist2d_style"``.  The ``"data"``
         value inside each series entry is a 2-D ``numpy.ndarray``.
-        Axis colors missing from older files are set to
-        :data:`constants.DEFAULT_AXIS_COLORS`.
+        Axis colors and style settings missing from older files are set to
+        :data:`constants.DEFAULT_AXIS_COLORS` and
+        :data:`constants.DEFAULT_STYLE_SETTINGS`.
 
     Raises
     ------
@@ -100,4 +101,6 @@ def load_state(path: str) -> dict:
         s["data"] = np.array(s["data"])
     state["axis_settings"] = {**DEFAULT_AXIS_COLORS,
                               **state.get("axis_settings", {})}
+    state["style_settings"] = {**DEFAULT_STYLE_SETTINGS,
+                               **state.get("style_settings", {})}
     return state

@@ -45,6 +45,8 @@ DEFAULT_STYLE_SETTINGS = {
     "major_y":    0.0,
     "minor_x":    0,
     "minor_y":    0,
+    "major_y_right": 0.0,
+    "minor_y_right": 0,
     "grid_major": True,
     "grid_minor": False,
     "theme":      "default",

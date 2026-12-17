@@ -122,6 +122,10 @@ Tick **Right y-axis** in the axis settings of the left panel, then open
 its own label, log scale and y min/max, shown only when it is enabled. The
 legend combines entries from both axes, in tab order.
 
+Its major tick spacing and minor ticks are in **View → Style settings**,
+enabled only when the right axis is on. They are ignored when **Log y right**
+is ticked. The grid follows the left axis.
+
 .. note::
    The right y-axis applies to line/scatter series. Histograms are always
    drawn on the left axis.
@@ -240,7 +244,7 @@ Style settings
 
 - Font sizes for title, axis labels, ticks, and legend
 - Bold text options for each element independently
-- Major/minor tick spacing and grid
+- Major/minor tick spacing (also for the right y-axis) and grid
 - Plot theme (default, dark, seaborn, ggplot, bmh, grayscale)
 - Figure size and DPI for saving
 - Legend options (position, frame, transparency, columns, symbol size)
