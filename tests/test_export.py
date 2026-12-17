@@ -1,20 +1,25 @@
 """Tests for figure export: pygra.export and the export dialog (offscreen)."""
 
+import importlib
 import json
 import os
+import subprocess
+import sys
 from io import BytesIO
+from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
 
 import numpy as np
 import pytest
+from matplotlib.backend_bases import get_registered_canvas_class
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 from PIL import Image
 
 from pygra.constants import DEFAULT_EXPORT_SIZE, DEFAULT_STYLE_SETTINGS
-from pygra.export import export_figure, render_preview
+from pygra.export import EXPORT_FORMATS, export_figure, render_preview
 from pygra.plot_engine import render_plot
 from pygra.state import load_state, save_state
 
@@ -52,6 +57,64 @@ def content_margins(img):
     ink = np.asarray(img.convert("L")) < 250
     return [int(np.argmax(v)) for v in (ink.any(0), ink.any(0)[::-1],
                                         ink.any(1), ink.any(1)[::-1])]
+
+
+@pytest.mark.parametrize("fmt", EXPORT_FORMATS)
+class TestEveryFormat:
+    """Runs on the constant used by the dialog, so new formats are covered."""
+
+    @staticmethod
+    def backend(fmt):
+        """Module that savefig() imports by name for this format."""
+        return get_registered_canvas_class(fmt).__module__
+
+    def test_backend_and_file(self, fmt, tmp_path):
+        assert hasattr(importlib.import_module(self.backend(fmt)), "FigureCanvas")
+        path = tmp_path / f"figure.{fmt}"
+        export_figure(make_figure(), str(path), fmt, dpi=50)
+        assert path.stat().st_size > 0
+
+    def test_backend_is_in_the_bundles(self, fmt):
+        root = Path(__file__).parent.parent
+        spec = (root / "PyGRA.spec").read_text(encoding="utf-8")
+        assert f"'{self.backend(fmt)}'" in spec
+        workflow = (root / ".github/workflows/build.yml").read_text(encoding="utf-8")
+        builds = workflow.count("pyinstaller --windowed")
+        assert builds == 3
+        assert workflow.count(f"--hidden-import {self.backend(fmt)} ") == builds
+
+
+class TestSelftestOption:
+    def test_all_formats_written(self, tmp_path):
+        out = tmp_path / "new" / "folder"
+        run = subprocess.run(
+            [sys.executable, str(Path(__file__).parent.parent / "pygra.py"),
+             "--selftest-export", str(out)],
+            capture_output=True, text=True, timeout=120, check=False,
+            env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
+        assert run.returncode == 0, run.stdout + run.stderr
+        for fmt in EXPORT_FORMATS:
+            assert (out / f"selftest.{fmt}").stat().st_size > 0
+        assert "FAILED" not in (out / "selftest.log").read_text()
+
+    def test_failing_format_is_reported(self, tmp_path, monkeypatch, capsys):
+        from pygra import export
+        from pygra.main import _selftest_export
+
+        def broken(fig, path, fmt, dpi):
+            if fmt == "svg":
+                raise ModuleNotFoundError("No module named 'backend_svg'")
+            Path(path).write_text("" if fmt == "pdf" else "x")
+
+        monkeypatch.setattr(export, "export_figure", broken)
+        assert _selftest_export(str(tmp_path)) == 1
+        failed = [line.split()[1] for line in capsys.readouterr().out.splitlines()
+                  if line.startswith("FAILED")]
+        assert failed == ["pdf", "svg"]
+
+    def test_not_in_help(self):
+        from pygra.main import HELP_TEXT
+        assert "selftest" not in HELP_TEXT
 
 
 class TestExportFigure:

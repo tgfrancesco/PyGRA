@@ -1,12 +1,22 @@
 # -*- mode: python ; coding: utf-8 -*-
+from PyInstaller.utils.hooks import collect_submodules
 
+# savefig() imports the backend of each format by name, so PyInstaller
+# cannot find them by itself (same options as in .github/workflows/build.yml)
+hiddenimports = [
+    'matplotlib.backends.backend_svg',
+    'matplotlib.backends.backend_pdf',
+    'matplotlib.backends.backend_ps',
+    'matplotlib.backends.backend_agg',
+]
+hiddenimports += collect_submodules('matplotlib.backends')
 
 a = Analysis(
     ['pygra.py'],
     pathex=[],
     binaries=[],
     datas=[],
-    hiddenimports=[],
+    hiddenimports=hiddenimports,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

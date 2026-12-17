@@ -36,7 +36,18 @@ jobs:
         run: |
           pyinstaller --windowed --name PyGRA \
             --icon logo/pygra_icon.icns \
+            --collect-submodules matplotlib.backends \
+            --hidden-import matplotlib.backends.backend_svg \
+            --hidden-import matplotlib.backends.backend_pdf \
+            --hidden-import matplotlib.backends.backend_ps \
+            --hidden-import matplotlib.backends.backend_agg \
             pygra.py
+
+      - name: Self-test export in the packaged app
+        timeout-minutes: 5
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ./dist/PyGRA.app/Contents/MacOS/PyGRA --selftest-export "$RUNNER_TEMP/selftest"
 
       - name: Install create-dmg
         run: brew install create-dmg
@@ -91,7 +102,18 @@ jobs:
         run: |
           pyinstaller --windowed --name PyGRA \
             --icon logo/pygra_icon.png \
+            --collect-submodules matplotlib.backends \
+            --hidden-import matplotlib.backends.backend_svg \
+            --hidden-import matplotlib.backends.backend_pdf \
+            --hidden-import matplotlib.backends.backend_ps \
+            --hidden-import matplotlib.backends.backend_agg \
             pygra.py
+
+      - name: Self-test export in the packaged app
+        timeout-minutes: 5
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ./dist/PyGRA/PyGRA --selftest-export "$RUNNER_TEMP/selftest"
 
       - name: Package as tar.gz
         run: |
@@ -125,7 +147,23 @@ jobs:
         run: |
           pyinstaller --windowed --onefile --name PyGRA `
             --icon logo/pygra_icon.icns `
+            --collect-submodules matplotlib.backends `
+            --hidden-import matplotlib.backends.backend_svg `
+            --hidden-import matplotlib.backends.backend_pdf `
+            --hidden-import matplotlib.backends.backend_ps `
+            --hidden-import matplotlib.backends.backend_agg `
             pygra.py
+
+      - name: Self-test export in the packaged app
+        timeout-minutes: 5
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          # a windowed exe has no console, and PowerShell does not wait for it
+          $out = "$env:TEMP\selftest"
+          $p = Start-Process .\dist\PyGRA.exe -ArgumentList "--selftest-export", "`"$out`"" -Wait -PassThru
+          Get-Content "$out\selftest.log"
+          exit $p.ExitCode
 
       - name: Upload to release
         shell: bash

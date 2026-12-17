@@ -28,7 +28,7 @@ def _session_dict(dataset_widgets, axis_settings, style_settings,
             "hist2d_style": dict(getattr(dw, "_hist2d_style", {})),
         })
     return {
-        "version":        "0.11.0",
+        "version":        "0.11.1",
         "series":         series,
         "axis_settings":  axis_settings,
         "style_settings": style_settings,

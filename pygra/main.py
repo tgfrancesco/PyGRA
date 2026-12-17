@@ -210,6 +210,62 @@ def _gui_excepthook(exc_type, exc_value, exc_tb):
             w.confirm_close = True
 
 
+def _selftest_export(folder: str) -> int:
+    """
+    Save a small figure in every export format; used to check the bundles.
+
+    Internal option ``--selftest-export FOLDER``, run by the release
+    workflow on the packaged app, where a Matplotlib backend may be
+    missing.  Opens no window.  The report is printed and also written to
+    ``selftest.log`` in *folder*, because a windowed Windows executable has
+    no standard output.
+
+    Returns
+    -------
+    int
+        Exit code: 0 if all files were written, 1 otherwise.
+    """
+    import os
+    import traceback
+
+    lines = []
+    failed = False
+    try:
+        os.makedirs(folder, exist_ok=True)
+        from matplotlib.figure import Figure
+        from .export import EXPORT_FORMATS, export_figure
+
+        fig = Figure(figsize=(3, 2))
+        ax = fig.add_subplot()
+        ax.plot([0, 1, 2], [0, 1, 4], label=r"$x^2$")
+        ax.legend()
+        for fmt in EXPORT_FORMATS:
+            path = os.path.join(folder, f"selftest.{fmt}")
+            try:
+                if os.path.exists(path):
+                    os.remove(path)
+                export_figure(fig, path, fmt, dpi=100)
+                size = os.path.getsize(path)
+                if size == 0:
+                    raise OSError("empty file")
+                lines.append(f"ok      {fmt}  {size} bytes")
+            except Exception as e:
+                failed = True
+                lines.append(f"FAILED  {fmt}  {type(e).__name__}: {e}")
+    except Exception:
+        failed = True
+        lines.append("FAILED  " + traceback.format_exc())
+    report = "\n".join(lines)
+    print(report)
+    try:
+        with open(os.path.join(folder, "selftest.log"), "w", encoding="utf-8") as f:
+            f.write(report + "\n")
+    except OSError as e:
+        failed = True
+        print(f"FAILED  could not write the report: {e}")
+    return 1 if failed else 0
+
+
 def main():
     """
     Entry point for the ``pygra`` command-line interface.
@@ -218,6 +274,12 @@ def main():
     :class:`~pygra.mainwindow.MainWindow`, optionally restores a saved
     session or pre-loads data files, then starts the Qt event loop.
     """
+    if sys.argv[1:2] == ["--selftest-export"]:      # internal, not in --help
+        if len(sys.argv) != 3:
+            print("--selftest-export needs a folder")
+            sys.exit(1)
+        sys.exit(_selftest_export(sys.argv[2]))
+
     args = _parse_interleaved(sys.argv[1:])
 
     from PyQt5.QtWidgets import QApplication

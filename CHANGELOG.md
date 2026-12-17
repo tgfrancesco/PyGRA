@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.11.1] - 2026-12-17
+
+### Fixed
+- Export to SVG, PDF and EPS failing in the packaged app (missing Matplotlib backends in the
+  PyInstaller bundle). Every build now exports a test figure in all formats before it is
+  released.
+
+### Known issues
+- Fit layers and the legend position are not part of the session.
+- "Reset preferences" does not restore the window geometry, including the splitter position.
+- With a logarithmic y-axis, the left axis still applies the linear tick spacing (the right
+  axis ignores it).
+- The series-level "Use right y-axis" checkbox stays visible when the right axis is disabled;
+  the series is then drawn on the left axis.
+- Sessions saved with 0.11.x open correctly in older versions, but the new options are ignored.
+
 ## [0.11.0] - 2026-12-17
 
 ### Added
