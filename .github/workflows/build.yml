@@ -3,6 +3,12 @@ name: Build and release
 on:
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag of an existing release to rebuild (e.g. v0.11.0)"
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -12,6 +18,8 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -47,14 +55,17 @@ jobs:
             dist/PyGRA.app
 
       - name: Upload to release
-        uses: softprops/action-gh-release@v2
-        with:
-          files: dist/PyGRA-macos.dmg
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name || inputs.tag }}" dist/PyGRA-macos.dmg --clobber
 
   build-linux:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -87,14 +98,17 @@ jobs:
           tar -czf dist/PyGRA-linux.tar.gz -C dist PyGRA
 
       - name: Upload to release
-        uses: softprops/action-gh-release@v2
-        with:
-          files: dist/PyGRA-linux.tar.gz
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name || inputs.tag }}" dist/PyGRA-linux.tar.gz --clobber
 
   build-windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -114,6 +128,7 @@ jobs:
             pygra.py
 
       - name: Upload to release
-        uses: softprops/action-gh-release@v2
-        with:
-          files: dist/PyGRA.exe
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name || inputs.tag }}" dist/PyGRA.exe --clobber
