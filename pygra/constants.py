@@ -51,9 +51,6 @@ DEFAULT_STYLE_SETTINGS = {
     "grid_minor": False,
     "theme":      "default",
     "dpi":        150,
-    "fig_size_auto":       True,
-    "fig_w":               8.0,
-    "fig_h":               5.0,
     "legend_show":         True,
     "title_bold":          False,
     "label_bold":          False,
@@ -65,6 +62,16 @@ DEFAULT_STYLE_SETTINGS = {
     "legend_alpha":        1.0,
     "legend_ncols":        1,
     "legend_handlelength": 2.0,
+}
+
+# Size of the exported figure.  "width" and "height" are in "unit" ("cm",
+# "in" or "px" at the save DPI) and None until a custom size is first saved.
+DEFAULT_EXPORT_SIZE = {
+    "mode":        "window",    # or "custom"
+    "width":       None,
+    "height":      None,
+    "unit":        "cm",
+    "lock_aspect": True,
 }
 
 # Color of each y-axis (label, ticks, spine).  An explicit "*_axis_color"

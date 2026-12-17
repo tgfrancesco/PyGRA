@@ -5,11 +5,12 @@ state.py — save and load application state as JSON
 import json
 import numpy as np
 
-from .constants import DEFAULT_AXIS_COLORS, DEFAULT_STYLE_SETTINGS
+from .constants import DEFAULT_AXIS_COLORS, DEFAULT_EXPORT_SIZE, DEFAULT_STYLE_SETTINGS
 
 
 def save_state(path: str, dataset_widgets: list, axis_settings: dict,
-               style_settings: dict, annotations: list | None = None):
+               style_settings: dict, annotations: list | None = None,
+               export_size: dict | None = None):
     """
     Serialise the full application state to a JSON file.
 
@@ -29,6 +30,9 @@ def save_state(path: str, dataset_widgets: list, axis_settings: dict,
     annotations : list of dict, optional
         Text annotations with keys ``"text"``, ``"x"``, ``"y"``,
         ``"fontsize"``, ``"color"``, ``"bold"``.
+    export_size : dict, optional
+        Size of the exported figure (see
+        :data:`constants.DEFAULT_EXPORT_SIZE`).
 
     Raises
     ------
@@ -56,6 +60,7 @@ def save_state(path: str, dataset_widgets: list, axis_settings: dict,
         "axis_settings":  axis_settings,
         "style_settings": style_settings,
         "annotations":    annotations or [],
+        "export_size":    {**DEFAULT_EXPORT_SIZE, **(export_size or {})},
     }
     with open(path, "w") as f:
         json.dump(state, f, indent=2)
@@ -77,14 +82,16 @@ def load_state(path: str) -> dict:
     -------
     dict
         State dictionary with keys ``"version"``, ``"series"``,
-        ``"axis_settings"``, ``"style_settings"``, and ``"annotations"``.
+        ``"axis_settings"``, ``"style_settings"``, ``"annotations"``, and
+        ``"export_size"``.
         Each series entry has ``"config"`` and, for sessions saved by
         v0.10.1 or later, ``"series_style"``, ``"hist_style"``, and
         ``"hist2d_style"``.  The ``"data"``
         value inside each series entry is a 2-D ``numpy.ndarray``.
-        Axis colors and style settings missing from older files are set to
-        :data:`constants.DEFAULT_AXIS_COLORS` and
-        :data:`constants.DEFAULT_STYLE_SETTINGS`.
+        Axis colors, style settings and export size missing from older
+        files are set to :data:`constants.DEFAULT_AXIS_COLORS`,
+        :data:`constants.DEFAULT_STYLE_SETTINGS` and
+        :data:`constants.DEFAULT_EXPORT_SIZE`.
 
     Raises
     ------
@@ -103,4 +110,6 @@ def load_state(path: str) -> dict:
                               **state.get("axis_settings", {})}
     state["style_settings"] = {**DEFAULT_STYLE_SETTINGS,
                                **state.get("style_settings", {})}
+    state["export_size"] = {**DEFAULT_EXPORT_SIZE,
+                            **state.get("export_size", {})}
     return state

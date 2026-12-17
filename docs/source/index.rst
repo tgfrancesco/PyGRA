@@ -40,6 +40,7 @@ flexible plotting without writing code every time.
    :caption: API reference
 
    api/dataset
+   api/export
    api/fitting
    api/history
    api/palettes
@@ -49,6 +50,7 @@ flexible plotting without writing code every time.
    api/main
    api/dialogs_style
    api/dialogs_analysis
+   api/dialogs_export
    api/dialogs_misc
    api/widgets
    api/mainwindow

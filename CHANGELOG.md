@@ -13,8 +13,15 @@
 - Style settings: "Major tick spacing y (right)" and "Minor ticks y (right)" for
   the right y-axis, available when it is enabled and ignored when "Log y right"
   is on. The grid still follows the left axis
+- Export figure: choose the size of the saved image (same as the window, or a
+  custom width and height in cm, inches or pixels, with optional aspect ratio
+  lock), format and DPI, with a live preview. The format and size are remembered
+  in the preferences; the size is also saved in sessions
 
 ### Changed
+- File → "Save figure..." is now "Export figure..." (still Ctrl+E) and opens the
+  export dialog. The default size, "Same as window", saves the same image as
+  before
 - The data area and "Axis settings" scroll vertically when they do not fit, so
   enabling "Right y-axis" no longer shrinks the data area
 - The left panel is always wide enough to show its controls without a
@@ -22,6 +29,10 @@
   tooltip
 - Legend entries follow the series tab order also when some series use the right
   y-axis or are histograms; fit layers come after all the series
+
+### Removed
+- Unused `fig_size_auto`, `fig_w` and `fig_h` preferences, replaced by the
+  export size
 
 ### Fixed
 - Themes with a built-in grid (ggplot, bmh, seaborn) no longer draw a second

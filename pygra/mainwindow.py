@@ -25,11 +25,13 @@ from matplotlib.backend_bases import MouseButton
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
 
-from .constants import COLORS, DEFAULT_AXIS_COLORS, DEFAULT_STYLE_SETTINGS
+from .constants import (
+    COLORS, DEFAULT_AXIS_COLORS, DEFAULT_EXPORT_SIZE, DEFAULT_STYLE_SETTINGS,
+)
 from .dataset import DataSet, apply_transform
 from .dialogs import (
     StyleDialog, TransformDialog, StatsDialog, FitDialog,
-    AppearanceDialog, DataEditorDialog, Hist2DAppearanceDialog,
+    AppearanceDialog, DataEditorDialog, ExportDialog, Hist2DAppearanceDialog,
     TextAnnotationDialog,
     apply_basic_palette, restore_basic_palette,
 )
@@ -176,6 +178,10 @@ class MainWindow(QMainWindow):
         self._prefs = load_prefs()
         self.style_settings = {k: self._prefs.get(k, v)
                                for k, v in DEFAULT_STYLE_SETTINGS.items()}
+        # not part of the undo history: it does not change the plot on screen
+        self._export_size = {**DEFAULT_EXPORT_SIZE,
+                             **self._prefs.get("export_size", {})}
+        self._export_dir = None                # folder of the last export
         self._legend_pos = None
         self._dragging_legend = False
         self._pct_text_artists: list = []
@@ -211,7 +217,7 @@ class MainWindow(QMainWindow):
         self._act(file_menu, "Load session...",    "Ctrl+L", self._load_state)
         file_menu.addSeparator()
         self._act(file_menu, "Save session...",    "Ctrl+S", self._save_state)
-        self._act(file_menu, "Save figure...",     "Ctrl+E", self._save_figure)
+        self._act(file_menu, "Export figure...",   "Ctrl+E", self._export_figure)
         file_menu.addSeparator()
         self._act(file_menu, "Export active data...", None,  self._export_active)
 
@@ -1336,7 +1342,7 @@ class MainWindow(QMainWindow):
         try:
             save_state(path, self.dataset_widgets,
                        self._get_axis_settings(), self.style_settings,
-                       self._annotations)
+                       self._annotations, self._export_size)
             QMessageBox.information(self, "Saved", f"Session saved to:\n{path}")
         except Exception as e:
             QMessageBox.critical(self, "Error", str(e))
@@ -1399,6 +1405,7 @@ class MainWindow(QMainWindow):
         self._apply_axis_settings(state.get("axis_settings", {}))
         self.style_settings = state.get("style_settings", dict(DEFAULT_STYLE_SETTINGS))
         self._annotations = state.get("annotations", [])
+        self._export_size = {**DEFAULT_EXPORT_SIZE, **state.get("export_size", {})}
         self._last_axis_settings = self._get_axis_settings()
         self._refresh_series_combo()
 
@@ -1661,22 +1668,30 @@ class MainWindow(QMainWindow):
         box.setAttribute(Qt.WA_DeleteOnClose)
         box.show()
 
-    def _save_figure(self):
-        path, _ = QFileDialog.getSaveFileName(
-            self, "Save figure", "plot.png",
-            "PNG (*.png);;PDF (*.pdf);;SVG (*.svg);;All files (*)",
+    def _export_figure(self):
+        """Open the export dialog and remember the options used to save."""
+        dlg = ExportDialog(
+            self.fig,
+            dpi=self.style_settings.get("dpi", 150),
+            fmt=self._prefs.get("export_format", "png"),
+            size=self._export_size,
+            directory=self._export_dir,
+            parent=self,
         )
-        if not path:
+        accepted = dlg.exec_() == QDialog.Accepted
+        # rendering off screen moved the artists used for mouse hit-testing
+        self.canvas.draw_idle()
+        if not accepted:
             return
-        dpi = self.style_settings.get("dpi", 150)
-        auto = self.style_settings.get("fig_size_auto", True)
-        if auto:
-            self.fig.savefig(path, dpi=dpi, bbox_inches="tight")
-        else:
-            w = self.style_settings.get("fig_w", 8.0)
-            h = self.style_settings.get("fig_h", 5.0)
-            orig_size = self.fig.get_size_inches()
-            self.fig.set_size_inches(w, h)
-            self.fig.savefig(path, dpi=dpi, bbox_inches="tight")
-            self.fig.set_size_inches(*orig_size)
-            self.canvas.draw_idle()
+        self.style_settings["dpi"] = dlg.dpi.value()
+        self._export_size = dlg.get_size_settings()
+        self._export_dir = dlg.directory()
+        try:
+            # start from the file: the color picker also writes to it
+            prefs = load_prefs()
+            for p in (prefs, self._prefs):
+                p["export_format"] = dlg.format()
+                p["export_size"] = dict(self._export_size)
+            save_prefs(prefs)
+        except OSError as e:
+            print(f"Warning: could not save preferences: {e}", file=sys.stderr)

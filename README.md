@@ -38,7 +38,7 @@
 - Color picker with scientific palette browser (colorblind-friendly, matplotlib, sequential, CSS)
 - Axis labels, title, log scale, manual limits, fonts (with bold options), ticks and grid
 - Plot themes (default, dark, seaborn, ggplot, bmh, grayscale)
-- Configurable figure size and DPI; save figure as PNG, PDF, SVG
+- Export the figure as PNG, PDF, SVG and other formats, at the window size or at a custom size (cm, inches or pixels), with preview and configurable DPI
 - Save/load full sessions as JSON
 - Persistent user preferences (window geometry, style, color palette)
 - Command-line options for columns, error bars and downsampling of very large files
@@ -124,7 +124,7 @@ pygra
 |----------|----------------------------|--------------|
 | File     | Load session               | Ctrl+L       |
 | File     | Save session               | Ctrl+S       |
-| File     | Save figure                | Ctrl+E       |
+| File     | Export figure              | Ctrl+E       |
 | File     | Export active data         | —            |
 | Edit     | Undo                       | Ctrl+Z       |
 | Edit     | Redo                       | Ctrl+Shift+Z |
@@ -150,6 +150,15 @@ Tick **Right y-axis** in the axis settings of the left panel, then open **Appear
 
 - **Color axis like its series** — label, ticks, tick labels and spine take the color of the series drawn on that axis. With several series, the first one in tab order is used. Off by default.
 - **Axis color** — a color chosen manually, which takes priority over the automatic one. **Default** removes it.
+
+### Exporting the figure
+
+**File → Export figure** (Ctrl+E) opens a dialog with a preview of the saved image and its final size.
+
+- **File / Format / Save DPI** — the DPI is the same setting as in **View → Style settings**.
+- **Export size** — **Same as window** keeps the proportions seen on screen; **Custom** sets width and height in cm, inches or pixels (at the save DPI), optionally with a locked aspect ratio.
+
+A custom size is the size of the whole image, including labels and a legend or annotation dragged outside the axes. If it is too small for the text, the image is saved larger and the dialog says so. The format and size are remembered in preferences; the size is also saved in sessions.
 
 ### Color picker
 
@@ -233,10 +242,12 @@ PyGRA/
     ├── dialogs.py            # compatibility shim for the dialog modules
     ├── dialogs_style.py      # appearance, style and color dialogs
     ├── dialogs_analysis.py   # fit, transform, statistics, data editor
+    ├── dialogs_export.py     # figure export dialog with preview
     ├── dialogs_misc.py       # text annotation and palette dialogs
     ├── widgets.py            # DatasetWidget (per-series panel)
     ├── mainwindow.py         # MainWindow, fit layers, mouse interaction
     ├── plot_engine.py        # figure rendering
+    ├── export.py             # figure export and preview rendering
     ├── history.py            # undo/redo history
     ├── state.py              # session save/load
     └── preferences.py        # persistent user preferences

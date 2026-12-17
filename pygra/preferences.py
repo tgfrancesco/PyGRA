@@ -8,7 +8,7 @@ import os
 import sys
 from pathlib import Path
 
-from .constants import DEFAULT_STYLE_SETTINGS
+from .constants import DEFAULT_EXPORT_SIZE, DEFAULT_STYLE_SETTINGS
 
 PREFS_PATH = Path.home() / ".config" / "pygra" / "preferences.json"
 
@@ -23,6 +23,10 @@ DEFAULT_PREFS = {
 
     # style settings (mirrors DEFAULT_STYLE_SETTINGS)
     **DEFAULT_STYLE_SETTINGS,
+
+    # last figure export
+    "export_format": "png",
+    "export_size":   dict(DEFAULT_EXPORT_SIZE),
 
     # saved custom colors (list of hex strings)
     "custom_colors": [],

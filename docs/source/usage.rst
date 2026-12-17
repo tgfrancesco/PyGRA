@@ -46,7 +46,7 @@ Menu bar
      - Save session
      - Ctrl+S
    * - File
-     - Save figure
+     - Export figure
      - Ctrl+E
    * - File
      - Export active data
@@ -248,8 +248,27 @@ Style settings
 - Bold text options for each element independently
 - Major/minor tick spacing (also for the right y-axis) and grid
 - Plot theme (default, dark, seaborn, ggplot, bmh, grayscale)
-- Figure size and DPI for saving
+- DPI for saving (also editable in **File → Export figure**)
 - Legend options (position, frame, transparency, columns, symbol size)
+
+Exporting the figure
+~~~~~~~~~~~~~~~~~~~~
+
+**File → Export figure** (Ctrl+E) opens a dialog with a preview of the saved
+image and its final size in pixels and centimetres.
+
+- **File / Format / Save DPI** — the DPI is the same setting as in
+  **View → Style settings**
+- **Export size** — *Same as window* keeps the proportions seen on screen;
+  *Custom* sets width and height in cm, inches or pixels (at the save DPI).
+  *Lock aspect ratio* changes both together
+
+A custom size is the size of the whole image, including labels and a legend or
+annotation dragged outside the axes. If it is too small for the text, the image
+is saved larger and the dialog says so.
+
+The format and size are remembered in preferences; the size is also saved in
+sessions. They are not part of the undo history.
 
 User preferences
 ~~~~~~~~~~~~~~~~
@@ -258,7 +277,8 @@ PyGRA saves preferences automatically to ``~/.config/pygra/preferences.json``
 when you close the application. These include:
 
 - Window geometry and panel proportions
-- Style settings (fonts, grid, theme, DPI, figure size)
+- Style settings (fonts, grid, theme, DPI)
+- Format and size of the last figure export
 - Last used color palette
 - Custom colors
 
