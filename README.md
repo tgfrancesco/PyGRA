@@ -132,6 +132,7 @@ pygra
 | Analysis | Statistics                 | Ctrl+I       |
 | Analysis | Edit data                  | Ctrl+D       |
 | Analysis | Fit & Interpolation        | Ctrl+F       |
+| View     | Show control panel         | Ctrl+B       |
 | View     | Style settings             | Ctrl+,       |
 | View     | Color palette              | —            |
 | View     | Save preferences           | —            |

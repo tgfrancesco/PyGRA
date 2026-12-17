@@ -87,6 +87,47 @@ def test_right_yaxis_toggle_keeps_splitter_position(make_window, qapp):
         assert win._left_splitter.sizes() == before
 
 
+@pytest.fixture
+def scaled_font(qapp, request):
+    """Application font enlarged by the given factor, restored afterwards."""
+    original = qapp.font()
+    font = qapp.font()
+    font.setPointSizeF(original.pointSizeF() * request.param)
+    qapp.setFont(font)
+    yield request.param
+    qapp.setFont(original)
+
+
+def assert_not_cut(win):
+    for i in range(2):
+        area = win._left_splitter.widget(i)
+        needed = area.widget().minimumSizeHint().width()
+        assert needed <= area.viewport().width()
+        assert area.widget().width() <= area.viewport().width()
+
+
+# wide fonts stand in for platforms whose widgets are wider (e.g. Windows)
+@pytest.mark.parametrize("scaled_font", [1, 2, 3], indirect=True)
+def test_panel_width_follows_content(scaled_font, make_window, qapp):
+    win = make_window()
+    panel = win._splitter.widget(0)
+    win._splitter.setSizes([1, 2000])   # as narrow as allowed
+    settle(qapp)
+    assert_not_cut(win)
+    # from here on the panel must widen by itself
+    widget = add_series(win)
+    settle(qapp)
+    assert_not_cut(win)
+    for mode in ("histogram", "hist2d", "series"):
+        widget.set_mode(mode)
+        settle(qapp)
+        assert_not_cut(win)
+    win.right_yaxis.setChecked(True)
+    settle(qapp)
+    assert_not_cut(win)
+    assert panel.maximumWidth() == max(500, panel.minimumSizeHint().width())
+
+
 def test_sections_are_never_cut_horizontally(make_window, qapp):
     win = make_window()
     add_series(win, "a_very_long_file_name_" * 10 + ".dat")

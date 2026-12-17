@@ -63,6 +63,34 @@ class VerticalScrollArea(QScrollArea):
         return super().event(e)
 
 
+class SidePanel(QWidget):
+    """
+    Panel with a maximum width that never goes below what its content needs.
+
+    A plain maximum width wins over the minimum size of the layout, so with
+    wide fonts or styles the content would be cut off at the side.
+
+    Parameters
+    ----------
+    max_width : int
+        Maximum width in pixels, as long as the content fits in it.
+    parent : QWidget, optional
+        Parent widget.
+    """
+
+    def __init__(self, max_width: int, parent=None):
+        super().__init__(parent)
+        self._max_width = max_width
+        self.setMaximumWidth(max_width)
+
+    def event(self, e) -> bool:
+        # the content's minimum width may have changed
+        if e.type() == QEvent.LayoutRequest:
+            self.setMaximumWidth(
+                max(self._max_width, self.minimumSizeHint().width()))
+        return super().event(e)
+
+
 class ElidedLabel(QLabel):
     """
     Bold single-line label that shortens long text with an ellipsis.

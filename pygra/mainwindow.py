@@ -36,9 +36,9 @@ from .dialogs import (
     apply_basic_palette, restore_basic_palette,
 )
 from .fitting import FIT_FUNCTIONS, fit_custom, fit_gaussian_curve, fit_exponential_curve
-from .widgets import DatasetWidget, VerticalScrollArea
+from .widgets import DatasetWidget, SidePanel, VerticalScrollArea
 from .state import save_state, load_state
-from .preferences import load_prefs, save_prefs, PREFS_PATH
+from .preferences import DEFAULT_PREFS, load_prefs, save_prefs, PREFS_PATH
 from .plot_engine import render_plot
 from .history import History, snapshot_datasets, restore_datasets, clamp_column
 
@@ -233,6 +233,14 @@ class MainWindow(QMainWindow):
         self._act(analysis_menu, "Fit & Interpolation...",   "Ctrl+F", self._fit_active)
 
         view_menu = mb.addMenu("View")
+        self._panel_act = QAction("Show control panel", self)
+        self._panel_act.setShortcut("Ctrl+B")
+        self._panel_act.setCheckable(True)
+        self._panel_act.setChecked(True)
+        # triggered, not toggled: only user actions must move the splitter
+        self._panel_act.triggered.connect(self._set_panel_visible)
+        view_menu.addAction(self._panel_act)
+        view_menu.addSeparator()
         self._act(view_menu, "Style settings...", "Ctrl+,", self._open_style)
         view_menu.addSeparator()
 
@@ -345,7 +353,7 @@ class MainWindow(QMainWindow):
         root.addWidget(splitter)
 
         # ---- LEFT PANEL ----
-        left = QWidget(); left.setMaximumWidth(500)
+        left = SidePanel(max_width=500)
         lv = QVBoxLayout(left); lv.setContentsMargins(6, 6, 6, 6); lv.setSpacing(6)
 
         # load button
@@ -437,6 +445,7 @@ class MainWindow(QMainWindow):
         lv.addWidget(plot_btn)
 
         splitter.addWidget(left)
+        splitter.splitterMoved.connect(lambda *_: self._sync_panel_action())
 
         # ---- RIGHT PANEL ----
         right = QWidget(); rv = QVBoxLayout(right); rv.setContentsMargins(0, 0, 0, 0)
@@ -521,6 +530,8 @@ class MainWindow(QMainWindow):
         self.canvas.mpl_connect("button_release_event", self._on_mouse_release)
 
         splitter.addWidget(right)
+        splitter.handle(1).installEventFilter(self)
+        splitter.handle(1).setToolTip("Double-click to hide or show the control panel")
         splitter.setStretchFactor(1, 1)
 
     # ------------------------------------------------------------------
@@ -558,11 +569,32 @@ class MainWindow(QMainWindow):
     # Geometry / preferences
     # ------------------------------------------------------------------
 
+    def _remember_panel_width(self):
+        """Store the left panel width, unless the panel is collapsed."""
+        width = self._splitter.sizes()[0]
+        if width > 0:
+            self._panel_width = width
+
+    def _sync_panel_action(self):
+        """Make the View menu entry reflect the real splitter state."""
+        self._panel_act.setChecked(self._splitter.sizes()[0] > 0)
+
+    def _set_panel_visible(self, visible: bool):
+        """Collapse the left panel, or reopen it at its last width."""
+        self._remember_panel_width()
+        total = sum(self._splitter.sizes())
+        # setSizes() never goes below the minimum width, except for 0
+        width = self._panel_width if visible else 0
+        self._splitter.setSizes([width, max(1, total - width)])
+        self._sync_panel_action()
+
     def _restore_geometry(self):
         p = self._prefs
         self.move(p.get("window_x", 100), p.get("window_y", 100))
         self.resize(p.get("window_w", 1200), p.get("window_h", 760))
-        sp = p.get("splitter_pos", 330)
+        # the panel is always visible at startup (0 was saved when collapsed)
+        sp = p.get("splitter_pos") or DEFAULT_PREFS["splitter_pos"]
+        self._panel_width = sp
         total = self._splitter.width() or (p.get("window_w", 1200))
         self._splitter.setSizes([sp, max(1, total - sp)])
         left_state = p.get("left_splitter")
@@ -584,13 +616,13 @@ class MainWindow(QMainWindow):
 
     def _collect_geometry(self) -> dict:
         geo  = self.geometry()
-        sizes = self._splitter.sizes()
+        self._remember_panel_width()
         return {
             "window_x":   geo.x(),
             "window_y":   geo.y(),
             "window_w":   geo.width(),
             "window_h":   geo.height(),
-            "splitter_pos": sizes[0] if sizes else 330,
+            "splitter_pos": self._panel_width,
             "left_splitter": bytes(
                 self._left_splitter.saveState().toBase64()).decode("ascii"),
         }
@@ -628,7 +660,6 @@ class MainWindow(QMainWindow):
 
     def _reset_preferences(self):
         from PyQt5.QtWidgets import QMessageBox
-        from .preferences import DEFAULT_PREFS
         reply = QMessageBox.question(self, "Reset preferences",
                                      "Reset all preferences to defaults?",
                                      QMessageBox.Yes | QMessageBox.No)
@@ -817,6 +848,14 @@ class MainWindow(QMainWindow):
                 self._begin_drag()
             elif event.type() == QEvent.MouseButtonRelease:
                 self._end_drag()
+        elif obj is self._splitter.handle(1):
+            if event.type() == QEvent.MouseButtonPress:
+                # width before the drag, which may collapse the panel
+                self._remember_panel_width()
+            elif (event.type() == QEvent.MouseButtonDblClick
+                  and event.button() == Qt.LeftButton):
+                self._set_panel_visible(self._splitter.sizes()[0] == 0)
+                return True
         return super().eventFilter(obj, event)
 
     # ------------------------------------------------------------------

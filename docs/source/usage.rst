@@ -25,6 +25,10 @@ Left panel
 - **Axis settings** — labels, title, log scale, limits
 - **Splitter** — drag the divider above Axis settings to resize the two
   sections; each one scrolls when it does not fit
+- **Hiding the panel** — drag the divider next to the plot to the left edge,
+  double-click it, or use **View → Show control panel** (Ctrl+B). Double-click
+  or Ctrl+B again brings the panel back at its last width. The panel is always
+  visible at startup
 - **Plot** — renders the figure (also Ctrl+Enter)
 - **Double-click on a curve** in the plot to automatically switch to the 
   corresponding series tab in the left panel
@@ -69,6 +73,9 @@ Menu bar
    * - Analysis
      - Fit & Interpolation
      - Ctrl+F
+   * - View
+     - Show control panel
+     - Ctrl+B
    * - View
      - Style settings
      - Ctrl+,

@@ -17,6 +17,9 @@
   independently of the window (cm, inch or px, with aspect-ratio lock), with a live preview.
   "Same as window" remains the default and produces the same file as before. Size settings
   are remembered in preferences and saved in sessions.
+- **Show control panel** (View menu, Ctrl+B): hides or shows the left panel, and stays in sync
+  when the panel is collapsed by dragging. Double-clicking the divider does the same. The panel
+  reopens at its last width and is always visible at startup.
 
 ### Changed
 - The legend order now follows the tab order, regardless of which axis a series is drawn on
@@ -28,6 +31,9 @@
 ### Fixed
 - The grid of the right y-axis is now always disabled, so themes such as ggplot or seaborn
   no longer draw a second, misaligned grid.
+- The left panel is no longer cut off horizontally when its content needs more than
+  500 px (large system fonts, Windows widget metrics): its maximum width now follows
+  the content.
 
 ### Known issues
 - "Reset preferences" does not restore the window geometry, including the new splitter position.
