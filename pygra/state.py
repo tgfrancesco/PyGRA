@@ -55,7 +55,7 @@ def save_state(path: str, dataset_widgets: list, axis_settings: dict,
             "hist2d_style": dict(getattr(dw, "_hist2d_style", {})),
         })
     state = {
-        "version":        "0.10.1",
+        "version":        "0.11.0",
         "series":         series,
         "axis_settings":  axis_settings,
         "style_settings": style_settings,
@@ -85,7 +85,7 @@ def load_state(path: str) -> dict:
         ``"axis_settings"``, ``"style_settings"``, ``"annotations"``, and
         ``"export_size"``.
         Each series entry has ``"config"`` and, for sessions saved by
-        v0.10.1 or later, ``"series_style"``, ``"hist_style"``, and
+        v0.11.0 or later, ``"series_style"``, ``"hist_style"``, and
         ``"hist2d_style"``.  The ``"data"``
         value inside each series entry is a 2-D ``numpy.ndarray``.
         Axis colors, style settings and export size missing from older

@@ -1,42 +1,41 @@
 # Changelog
 
-## [Unreleased]
+## [0.11.0] - 2026-12-17
 
 ### Added
-- Left panel: draggable splitter between the data area (series tabs and fit
-  layers) and "Axis settings". Its position is saved in the preferences
-- Axis colors: each y-axis (left, right) can take the color of its first series
-  in tab order ("Color axis like its series") or a color chosen manually, which
-  has priority. The options are in Appearance (Series mode), are off by default,
-  and are covered by undo/redo and saved in sessions. Those of the right axis
-  are shown only when "Right y-axis" is on, and keep their values when it is off
-- Style settings: "Major tick spacing y (right)" and "Minor ticks y (right)" for
-  the right y-axis, available when it is enabled and ignored when "Log y right"
-  is on. The grid still follows the left axis
-- Export figure: choose the size of the saved image (same as the window, or a
-  custom width and height in cm, inches or pixels, with optional aspect ratio
-  lock), format and DPI, with a live preview. The format and size are remembered
-  in the preferences; the size is also saved in sessions
+- **Resizable left panel**: a vertical splitter separates the data area (series tabs,
+  Appearance, fit layers) from "Axis settings". Each section scrolls on its own when needed,
+  and "Load files..." and "Plot" stay always visible. The splitter position is remembered
+  in `preferences.json`.
+- **Axis coloring**: optional "Color axis like its series" and a manual "Axis color" for
+  the left and right y-axes (label, ticks, tick labels and spine). Available in Appearance;
+  the right-axis options are shown only when "Right y-axis" is enabled. Saved in sessions
+  and included in undo/redo.
+- **Right y-axis ticks**: "Major tick spacing y (right)" and "Minor ticks y (right)" in
+  Style settings, enabled only when the right axis is active.
+- **Export figure** (File → Export figure..., Ctrl+E): choose format, DPI and output size
+  independently of the window (cm, inch or px, with aspect-ratio lock), with a live preview.
+  "Same as window" remains the default and produces the same file as before. Size settings
+  are remembered in preferences and saved in sessions.
 
 ### Changed
-- File → "Save figure..." is now "Export figure..." (still Ctrl+E) and opens the
-  export dialog. The default size, "Same as window", saves the same image as
-  before
-- The data area and "Axis settings" scroll vertically when they do not fit, so
-  enabling "Right y-axis" no longer shrinks the data area
-- The left panel is always wide enough to show its controls without a
-  horizontal scrollbar; long file names are shortened, with the full name in a
-  tooltip
-- Legend entries follow the series tab order also when some series use the right
-  y-axis or are histograms; fit layers come after all the series
-
-### Removed
-- Unused `fig_size_auto`, `fig_w` and `fig_h` preferences, replaced by the
-  export size
+- The legend order now follows the tab order, regardless of which axis a series is drawn on
+  (left or right). Histograms also follow the tab order. Fit layers are listed after all series.
+- The left panel adapts its minimum width to its content, and long file names are abbreviated
+  with "…" (full name in the tooltip).
+- "Save figure..." has been replaced by "Export figure...".
 
 ### Fixed
-- Themes with a built-in grid (ggplot, bmh, seaborn) no longer draw a second
-  grid for the right y-axis: only the left-axis grid is shown
+- The grid of the right y-axis is now always disabled, so themes such as ggplot or seaborn
+  no longer draw a second, misaligned grid.
+
+### Known issues
+- "Reset preferences" does not restore the window geometry, including the new splitter position.
+- With a logarithmic y-axis, the left axis still applies the linear tick spacing (the right
+  axis ignores it).
+- The series-level "Use right y-axis" checkbox stays visible when the right axis is disabled;
+  the series is then drawn on the left axis.
+- Sessions saved with 0.11.0 open correctly in older versions, but the new options are ignored.
 
 ## [0.10.1] - 2026-12-15
 
