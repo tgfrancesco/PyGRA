@@ -46,10 +46,20 @@ def double_click(app, win):
 
 @pytest.fixture
 def win(make_window, qapp):  # noqa: F811
+    """
+    Window with the panel wider than its minimum, where possible.
+
+    Widget sizes depend on platform and fonts (the panel needs far more
+    room on Windows), so nothing here assumes a width in pixels: tests
+    compare with ``start_width``, the one actually obtained.
+    """
     w = make_window()
-    w._splitter.setSizes([420, 780])
+    w.resize(w.minimumSizeHint().width() + 400, w.height())
     settle(qapp)
-    assert width(w) == 420
+    wanted = w._splitter.widget(0).minimumSizeHint().width() + 80
+    w._splitter.setSizes([wanted, w._splitter.width() - wanted])
+    settle(qapp)
+    w.start_width = width(w)
     return w
 
 
@@ -69,7 +79,7 @@ def test_menu_toggles_panel_and_restores_width(win, qapp):  # noqa: F811
     assert width(win) == 0 and not win._panel_act.isChecked()
     win._panel_act.trigger()
     settle(qapp)
-    assert width(win) == 420 and win._panel_act.isChecked()
+    assert width(win) == win.start_width and win._panel_act.isChecked()
 
 
 def test_dragging_updates_menu_and_keeps_width(win, qapp):  # noqa: F811
@@ -77,9 +87,9 @@ def test_dragging_updates_menu_and_keeps_width(win, qapp):  # noqa: F811
     assert width(win) == 0 and not win._panel_act.isChecked()
     win._panel_act.trigger()
     settle(qapp)
-    assert width(win) == 420            # the width before the drag
+    assert width(win) == win.start_width            # the width before the drag
     drag_handle(qapp, win, 0)
-    drag_handle(qapp, win, 450)
+    drag_handle(qapp, win, win.start_width)
     assert width(win) > 0 and win._panel_act.isChecked()
 
 
@@ -87,7 +97,7 @@ def test_double_click_on_handle_toggles(win, qapp):  # noqa: F811
     double_click(qapp, win)
     assert width(win) == 0 and not win._panel_act.isChecked()
     double_click(qapp, win)
-    assert width(win) == 420 and win._panel_act.isChecked()
+    assert width(win) == win.start_width and win._panel_act.isChecked()
 
 
 def test_reopened_panel_is_not_below_minimum(win, qapp):  # noqa: F811
@@ -111,9 +121,9 @@ def test_panel_is_visible_at_startup(win, make_window, tmp_path):  # noqa: F811
     win.close()
     path = tmp_path / "preferences.json"
     prefs = json.loads(path.read_text())
-    assert prefs["splitter_pos"] == 420
+    assert prefs["splitter_pos"] == win.start_width
     win2 = make_window()
-    assert width(win2) == 420 and win2._panel_act.isChecked()
+    assert width(win2) == win.start_width and win2._panel_act.isChecked()
     win2.close()
 
     # saved by older versions with the panel collapsed

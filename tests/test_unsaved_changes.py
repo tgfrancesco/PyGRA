@@ -37,7 +37,7 @@ def dialogs(monkeypatch, tmp_path):
     def critical(*args):
         Script.errors += 1
 
-    monkeypatch.setattr(MainWindow, "_ask_save_changes", ask)
+    monkeypatch.setattr(MainWindow, "_show_save_prompt", ask)
     monkeypatch.setattr(QMessageBox, "information", lambda *a: None)
     monkeypatch.setattr(QMessageBox, "critical", critical)
     monkeypatch.setattr(QFileDialog, "getSaveFileName",
@@ -278,33 +278,33 @@ def test_export_does_not_count_but_dpi_setting_does(saved, monkeypatch, tmp_path
     assert saved._is_modified()
 
 
-def test_message_box(win, qapp, monkeypatch):  # noqa: F811
-    from PyQt5.QtCore import QTimer
+def test_save_prompt_content(win):
+    """Built but never shown: showing it crashes on Windows offscreen."""
     from PyQt5.QtWidgets import QMessageBox
-    monkeypatch.undo()                      # the real _ask_save_changes
-    seen = {}
-
-    def inspect():
-        box = qapp.activeModalWidget()
-        seen["texts"] = (box.text(), box.informativeText())
-        seen["default"] = box.standardButton(box.defaultButton())
-        box.button(QMessageBox.Discard).click()
-
-    QTimer.singleShot(0, inspect)
-    assert win._ask_save_changes() == QMessageBox.Discard
-    assert seen["texts"] == ("The session has unsaved changes.",
-                             "Save the session before closing?")
-    assert seen["default"] == QMessageBox.Save
+    box = win._build_save_prompt()
+    assert box.text() == "The session has unsaved changes."
+    assert box.informativeText() == "Save the session before closing?"
+    assert box.standardButtons() == (QMessageBox.Save | QMessageBox.Discard
+                                     | QMessageBox.Cancel)
+    assert box.standardButton(box.defaultButton()) == QMessageBox.Save
+    assert box.standardButton(box.escapeButton()) == QMessageBox.Cancel
 
 
-def test_no_prompt_while_reporting_a_crash(saved, dialogs, monkeypatch):
-    from PyQt5.QtWidgets import QMessageBox
+def test_no_prompt_while_reporting_a_crash(saved, monkeypatch):
+    from PyQt5 import QtWidgets
 
     from pygra.main import _gui_excepthook
     edit_label(saved)
     during = []
-    monkeypatch.setattr(QMessageBox, "exec_",
-                        lambda box: during.append(saved.confirm_close))
+
+    class FakeBox:
+        Critical = 3
+
+        def __init__(self, *args): pass
+        def setDetailedText(self, text): pass
+        def exec_(self): during.append(saved.confirm_close)
+
+    monkeypatch.setattr(QtWidgets, "QMessageBox", FakeBox)
     _gui_excepthook(RuntimeError, RuntimeError("boom"), None)
     assert during == [False]
     assert saved.confirm_close              # the app goes on afterwards

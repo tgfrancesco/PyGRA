@@ -18,12 +18,10 @@ def qapp():
 
 
 @pytest.fixture
-def make_window(qapp, tmp_path, monkeypatch):
-    """Factory of shown windows whose preferences live in tmp_path."""
-    from pygra import preferences
+def make_window(qapp):
+    """Factory of shown windows (preferences in tmp_path, see conftest.py)."""
     from pygra.mainwindow import MainWindow
 
-    monkeypatch.setattr(preferences, "PREFS_PATH", tmp_path / "preferences.json")
     windows = []
 
     def make():

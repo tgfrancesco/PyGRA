@@ -693,7 +693,7 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event):
         """Offer to save unsaved changes, then auto-save the geometry."""
         if self.confirm_close and self._update_modified():
-            choice = self._ask_save_changes()
+            choice = self._show_save_prompt()
             if choice == QMessageBox.Cancel or (
                     choice == QMessageBox.Save and not self._save_state()):
                 event.ignore()
@@ -754,8 +754,8 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(("*" if modified else "") + self.TITLE)
         return modified
 
-    def _ask_save_changes(self) -> int:
-        """Ask what to do with unsaved changes: Save, Discard or Cancel."""
+    def _build_save_prompt(self) -> QMessageBox:
+        """Message box about unsaved changes, not shown yet."""
         box = QMessageBox(QMessageBox.Warning, "PyGRA",
                           "The session has unsaved changes.",
                           QMessageBox.Save | QMessageBox.Discard
@@ -763,7 +763,11 @@ class MainWindow(QMainWindow):
         box.setInformativeText("Save the session before closing?")
         box.setDefaultButton(QMessageBox.Save)
         box.setEscapeButton(QMessageBox.Cancel)
-        return box.exec_()
+        return box
+
+    def _show_save_prompt(self) -> int:
+        """Ask what to do with unsaved changes: Save, Discard or Cancel."""
+        return self._build_save_prompt().exec_()
 
     # ------------------------------------------------------------------
     # Legend drag
