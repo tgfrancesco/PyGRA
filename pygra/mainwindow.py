@@ -3,7 +3,9 @@ mainwindow.py — MainWindow with menu bar, fit layer management, custom toolbar
 """
 
 import copy
+import os
 import sys
+from contextlib import contextmanager
 
 import numpy as np
 from scipy.interpolate import make_interp_spline
@@ -16,7 +18,7 @@ from PyQt5.QtWidgets import (
     QScrollArea, QMenu, QComboBox,
 )
 from PyQt5.QtCore import QByteArray, Qt, QTimer, QUrl
-from PyQt5.QtGui import QKeySequence, QIcon, QDesktopServices
+from PyQt5.QtGui import QKeySequence, QIcon, QDesktopServices, QGuiApplication
 
 import matplotlib
 matplotlib.use("Qt5Agg")
@@ -37,7 +39,7 @@ from .dialogs import (
 )
 from .fitting import FIT_FUNCTIONS, fit_custom, fit_gaussian_curve, fit_exponential_curve
 from .widgets import DatasetWidget, SidePanel, VerticalScrollArea
-from .state import save_state, load_state
+from .state import save_state, load_state, state_fingerprint
 from .preferences import DEFAULT_PREFS, load_prefs, save_prefs, PREFS_PATH
 from .plot_engine import render_plot
 from .history import History, snapshot_datasets, restore_datasets, clamp_column
@@ -166,11 +168,26 @@ class MainWindow(QMainWindow):
     style_settings : dict
         Active global style settings; mirrors
         :data:`constants.DEFAULT_STYLE_SETTINGS`.
+    confirm_close : bool
+        Whether closing with unsaved changes asks for confirmation.  Off
+        by default without a display (offscreen) or when the environment
+        variable ``PYGRA_NO_CLOSE_PROMPT`` is set.
     """
+
+    TITLE = "PyGRA — interactive plotter"
 
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("PyGRA — interactive plotter")
+        self.setWindowTitle(self.TITLE)
+        self.confirm_close = (
+            QGuiApplication.platformName() not in ("offscreen", "minimal")
+            and not os.environ.get("PYGRA_NO_CLOSE_PROMPT"))
+        self._saved_fingerprints: set = set()  # see _mark_saved()
+        self._saved_dpis: set = set()
+        self._modified_timer = QTimer(self)    # debounces the title update
+        self._modified_timer.setSingleShot(True)
+        self._modified_timer.setInterval(300)
+        self._modified_timer.timeout.connect(self._update_modified)
         self.resize(1200, 760)
         self.datasets:        list = []
         self.dataset_widgets: list = []
@@ -205,6 +222,7 @@ class MainWindow(QMainWindow):
         self._restore_geometry()
         self._last_axis_settings = self._get_axis_settings()
         self._update_undo_actions()
+        self._mark_saved()
 
     # ------------------------------------------------------------------
     # Menu bar
@@ -214,12 +232,16 @@ class MainWindow(QMainWindow):
         mb = self.menuBar()
 
         file_menu = mb.addMenu("File")
+        self._act(file_menu, "Open files...",      "Ctrl+O", self._load_files)
         self._act(file_menu, "Load session...",    "Ctrl+L", self._load_state)
         file_menu.addSeparator()
         self._act(file_menu, "Save session...",    "Ctrl+S", self._save_state)
         self._act(file_menu, "Export figure...",   "Ctrl+E", self._export_figure)
         file_menu.addSeparator()
         self._act(file_menu, "Export active data...", None,  self._export_active)
+        file_menu.addSeparator()
+        quit_act = self._act(file_menu, "Quit",    "Ctrl+Q", self.close)
+        quit_act.setMenuRole(QAction.QuitRole)   # application menu on macOS
 
         edit_menu = mb.addMenu("Edit")
         self._undo_act = self._act(edit_menu, "Undo", "Ctrl+Z",       self._undo)
@@ -286,7 +308,6 @@ class MainWindow(QMainWindow):
         from PyQt5.QtGui import QPixmap
         from PyQt5.QtCore import Qt
         from pygra import __version__
-        import os
 
         dlg = QDialog(self)
         dlg.setWindowTitle("About PyGRA")
@@ -670,11 +691,79 @@ class MainWindow(QMainWindow):
                                     "Preferences reset. Restart PyGRA to apply.")
 
     def closeEvent(self, event):
-        """Auto-save geometry on close."""
+        """Offer to save unsaved changes, then auto-save the geometry."""
+        if self.confirm_close and self._update_modified():
+            choice = self._ask_save_changes()
+            if choice == QMessageBox.Cancel or (
+                    choice == QMessageBox.Save and not self._save_state()):
+                event.ignore()
+                return
+        self._modified_timer.stop()
         prefs = dict(self._prefs)
         prefs.update(self._collect_geometry())
         save_prefs(prefs)
         super().closeEvent(event)
+
+    # ------------------------------------------------------------------
+    # Unsaved changes
+    # ------------------------------------------------------------------
+
+    def _fingerprint(self) -> str:
+        """Comparable form of the session (see :func:`state.state_fingerprint`)."""
+        style = dict(self.style_settings)
+        if style.get("dpi") in self._saved_dpis:
+            style["dpi"] = None
+        return state_fingerprint(self.dataset_widgets, self._get_axis_settings(),
+                                 style, self._annotations)
+
+    def _mark_saved(self):
+        """Take the current session as the reference for unsaved changes."""
+        # DPI values that count as unchanged: exporting a figure adds its own
+        self._saved_dpis = {self.style_settings.get("dpi")}
+        self._saved_fingerprints = {self._fingerprint()}
+        self._update_modified()
+
+    @contextmanager
+    def _loading_data(self):
+        """
+        Keep an unmodified session unmodified while series are added.
+
+        The new state is added to the references rather than replacing
+        them, so undoing the load is not a change either.
+        """
+        was_modified = self._is_modified()
+        yield
+        if not was_modified:
+            self._saved_fingerprints.add(self._fingerprint())
+
+    def _is_modified(self) -> bool:
+        """Whether there are series and the session differs from the references."""
+        if not self.dataset_widgets:
+            return False
+        try:
+            return self._fingerprint() not in self._saved_fingerprints
+        except (TypeError, ValueError) as e:
+            # better one question too many than losing work
+            print(f"Warning: could not compare the session: {e}", file=sys.stderr)
+            return True
+
+    def _update_modified(self) -> bool:
+        """Compare with the reference now and show the result in the title."""
+        self._modified_timer.stop()
+        modified = self._is_modified()
+        self.setWindowTitle(("*" if modified else "") + self.TITLE)
+        return modified
+
+    def _ask_save_changes(self) -> int:
+        """Ask what to do with unsaved changes: Save, Discard or Cancel."""
+        box = QMessageBox(QMessageBox.Warning, "PyGRA",
+                          "The session has unsaved changes.",
+                          QMessageBox.Save | QMessageBox.Discard
+                          | QMessageBox.Cancel, self)
+        box.setInformativeText("Save the session before closing?")
+        box.setDefaultButton(QMessageBox.Save)
+        box.setEscapeButton(QMessageBox.Cancel)
+        return box.exec_()
 
     # ------------------------------------------------------------------
     # Legend drag
@@ -896,14 +985,15 @@ class MainWindow(QMainWindow):
             if ds.ncols == 0:
                 QMessageBox.warning(self, "Empty file", f"No numeric data in:\n{path}")
                 return None
-            self.datasets.append(ds)
-            dw = self._add_dataset_widget(ds)
-            if xcol != 0 and xcol < ds.ncols: dw.xcol.setValue(xcol)
-            if ycol != 1 and ycol < ds.ncols: dw.ycol.setValue(ycol)
-            if dxcol > 0 and dxcol < ds.ncols: dw.dxcol.setValue(dxcol)
-            if dycol > 0 and dycol < ds.ncols: dw.dycol.setValue(dycol)
-            if dy_low_col > 0 and dy_low_col < ds.ncols: dw.dy_low_col.setValue(dy_low_col)
-            if dy_high_col > 0 and dy_high_col < ds.ncols: dw.dy_high_col.setValue(dy_high_col)
+            with self._loading_data():
+                self.datasets.append(ds)
+                dw = self._add_dataset_widget(ds)
+                if xcol != 0 and xcol < ds.ncols: dw.xcol.setValue(xcol)
+                if ycol != 1 and ycol < ds.ncols: dw.ycol.setValue(ycol)
+                if dxcol > 0 and dxcol < ds.ncols: dw.dxcol.setValue(dxcol)
+                if dycol > 0 and dycol < ds.ncols: dw.dycol.setValue(dycol)
+                if dy_low_col > 0 and dy_low_col < ds.ncols: dw.dy_low_col.setValue(dy_low_col)
+                if dy_high_col > 0 and dy_high_col < ds.ncols: dw.dy_high_col.setValue(dy_high_col)
             return dw
         except Exception as e:
             QMessageBox.critical(self, "Error", f"Could not load {path}:\n{e}")
@@ -922,6 +1012,7 @@ class MainWindow(QMainWindow):
             set_axis_colors=self._set_axis_colors,
             is_right_yaxis_on=self.right_yaxis.isChecked,
         )
+        self._modified_timer.start()     # also reached from the command line
         self.dataset_widgets.append(dw)
         self.datasets_tab.addTab(dw, tab_name)
         self.datasets_tab.setCurrentWidget(dw)
@@ -930,7 +1021,8 @@ class MainWindow(QMainWindow):
 
     def _duplicate_series(self, ds: DataSet) -> DatasetWidget:
         self._push_history()
-        return self._add_dataset_widget(ds)
+        with self._loading_data():
+            return self._add_dataset_widget(ds)
 
     def _close_tab(self, index: int):
         """Remove a series tab and its associated data."""
@@ -1372,19 +1464,23 @@ class MainWindow(QMainWindow):
                        self._ymax_right_lbl, self.ymax_right_edit):
             widget.setVisible(checked)
 
-    def _save_state(self):
+    def _save_state(self) -> bool:
+        """Ask for a file and save the session; return whether it was saved."""
         path, _ = QFileDialog.getSaveFileName(
             self, "Save session", "session.json", "JSON (*.json);;All files (*)"
         )
         if not path:
-            return
+            return False
         try:
             save_state(path, self.dataset_widgets,
                        self._get_axis_settings(), self.style_settings,
                        self._annotations, self._export_size)
-            QMessageBox.information(self, "Saved", f"Session saved to:\n{path}")
         except Exception as e:
             QMessageBox.critical(self, "Error", str(e))
+            return False
+        self._mark_saved()
+        QMessageBox.information(self, "Saved", f"Session saved to:\n{path}")
+        return True
 
     def _load_state(self):
         paths, _ = QFileDialog.getOpenFileNames(
@@ -1447,6 +1543,7 @@ class MainWindow(QMainWindow):
         self._export_size = {**DEFAULT_EXPORT_SIZE, **state.get("export_size", {})}
         self._last_axis_settings = self._get_axis_settings()
         self._refresh_series_combo()
+        self._mark_saved()
 
     def _add_annotation(self):
         """Open TextAnnotationDialog and add a new annotation at axes centre."""
@@ -1475,6 +1572,7 @@ class MainWindow(QMainWindow):
         if self._restoring:
             return
         self._history.push(self._snapshot() if snap is None else snap)
+        self._modified_timer.start()
         self._update_undo_actions()
 
     def _update_undo_actions(self):
@@ -1639,6 +1737,9 @@ class MainWindow(QMainWindow):
             print(f"Warning: could not apply theme '{theme}': {e}", file=sys.stderr)
 
         self._last_axis_settings = self._get_axis_settings()
+        # every plot, undo and redo included; some edits (e.g. the column
+        # selectors) are not in the history but are part of the session
+        self._modified_timer.start()
         self.fig.clear()
         ax = self.fig.add_subplot(111)
 
@@ -1722,6 +1823,9 @@ class MainWindow(QMainWindow):
         self.canvas.draw_idle()
         if not accepted:
             return
+        # exporting is not a change to the session, even with another DPI
+        if self.style_settings.get("dpi") in self._saved_dpis:
+            self._saved_dpis.add(dlg.dpi.value())
         self.style_settings["dpi"] = dlg.dpi.value()
         self._export_size = dlg.get_size_settings()
         self._export_dir = dlg.directory()

@@ -20,6 +20,11 @@
 - **Show control panel** (View menu, Ctrl+B): hides or shows the left panel, and stays in sync
   when the panel is collapsed by dragging. Double-clicking the divider does the same. The panel
   reopens at its last width and is always visible at startup.
+- **Unsaved changes warning**: closing with changes not saved in a session asks to save, discard
+  or cancel, and an asterisk in the window title marks a modified session. Undoing back to the
+  saved state clears it. Just opening data files does not count as a change.
+- **Open files** (File → Open files..., Ctrl+O): same as the "Load files..." button.
+- **Quit** (File → Quit, Ctrl+Q; in the application menu on macOS).
 
 ### Changed
 - The legend order now follows the tab order, regardless of which axis a series is drawn on
@@ -36,6 +41,7 @@
   the content.
 
 ### Known issues
+- Fit layers and the legend position are not part of the session.
 - "Reset preferences" does not restore the window geometry, including the new splitter position.
 - With a logarithmic y-axis, the left axis still applies the linear tick spacing (the right
   axis ignores it).

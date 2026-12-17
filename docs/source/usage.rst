@@ -44,6 +44,9 @@ Menu bar
      - Action
      - Shortcut
    * - File
+     - Open files
+     - Ctrl+O
+   * - File
      - Load session
      - Ctrl+L
    * - File
@@ -55,6 +58,9 @@ Menu bar
    * - File
      - Export active data
      - —
+   * - File
+     - Quit
+     - Ctrl+Q
    * - Edit
      - Undo
      - Ctrl+Z
@@ -120,6 +126,17 @@ single step.
 
 Showing/hiding a fit layer, dragging histogram percentage labels and
 changing the color palette are not part of the history.
+
+Unsaved changes
+~~~~~~~~~~~~~~~
+
+An asterisk before the window title means that the current session differs
+from the last one saved or loaded; undoing back to that state removes it.
+Closing PyGRA with unsaved changes asks whether to save the session, discard
+the changes or cancel. Opening data files or adding another plot from a file
+does not count as a change by itself. Only what a session file contains
+counts: fit layers and the legend position, for example, are not saved in
+sessions.
 
 Right y-axis
 ~~~~~~~~~~~~

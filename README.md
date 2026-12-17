@@ -122,10 +122,12 @@ pygra
 
 | Menu     | Action                     | Shortcut     |
 |----------|----------------------------|--------------|
+| File     | Open files                 | Ctrl+O       |
 | File     | Load session               | Ctrl+L       |
 | File     | Save session               | Ctrl+S       |
 | File     | Export figure              | Ctrl+E       |
 | File     | Export active data         | —            |
+| File     | Quit                       | Ctrl+Q       |
 | Edit     | Undo                       | Ctrl+Z       |
 | Edit     | Redo                       | Ctrl+Shift+Z |
 | Analysis | Transform data             | Ctrl+T       |

@@ -187,10 +187,16 @@ def _gui_excepthook(exc_type, exc_value, exc_tb):
     import traceback
     tb = "".join(traceback.format_exception(exc_type, exc_value, exc_tb))
     sys.stderr.write(tb)
+    windows = []
     try:
         from PyQt5.QtWidgets import QApplication, QMessageBox
         if QApplication.instance() is None:
             return
+        # no question about unsaved changes if the app is closed from here
+        windows = [w for w in QApplication.topLevelWidgets()
+                   if getattr(w, "confirm_close", False)]
+        for w in windows:
+            w.confirm_close = False
         box = QMessageBox(QMessageBox.Critical, "Unexpected error",
                           f"{exc_type.__name__}: {exc_value}")
         box.setDetailedText(tb)
@@ -198,6 +204,10 @@ def _gui_excepthook(exc_type, exc_value, exc_tb):
     except Exception:
         # never let the hook itself raise
         pass
+    finally:
+        # the app keeps running after the error
+        for w in windows:
+            w.confirm_close = True
 
 
 def main():
