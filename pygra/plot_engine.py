@@ -112,8 +112,17 @@ def render_plot(fig, ax, dataset_widgets, fit_layers, annotations,
         ax.patch.set_visible(False)
         ax.set_zorder(ax2.get_zorder() + 1)
 
+    legend_entries = []     # (order, handle, label) from both axes
+
+    def _record_legend(order, axes):
+        """Record the legend entries added to *axes* since the last call."""
+        seen = {id(handle) for _, handle, _ in legend_entries}
+        for handle, label in zip(*axes.get_legend_handles_labels()):
+            if id(handle) not in seen:
+                legend_entries.append((order, handle, label))
+
     # ---- series ----
-    for dw in dataset_widgets:
+    for order, dw in enumerate(dataset_widgets):
         cfg = dw.get_config()
         if not cfg["visible"]:
             continue
@@ -187,6 +196,7 @@ def render_plot(fig, ax, dataset_widgets, fit_layers, annotations,
                                          ha=ha, va=va, fontsize=pct_fs,
                                          fontweight=_pct_fw, clip_on=False)
                     pct_texts.append(txt)
+            _record_legend(order, target_ax)
             continue
 
         # 2D histogram
@@ -268,6 +278,7 @@ def render_plot(fig, ax, dataset_widgets, fit_layers, annotations,
             elif dy is not None:
                 target_ax.fill_between(x, y - dy, y + dy,
                                        alpha=band_alpha, color=cfg["color"])
+        _record_legend(order, target_ax)
 
     # ---- fit layers ----
     for layer in fit_layers:
@@ -277,6 +288,7 @@ def render_plot(fig, ax, dataset_widgets, fit_layers, annotations,
                     linewidth=layer.linewidth,
                     color=layer.color,
                     label=layer.label)
+    _record_legend(len(dataset_widgets), ax)    # fits follow all the series
 
     # ---- axis configuration ----
     if axis_settings.get("logx"): ax.set_xscale("log")
@@ -343,10 +355,10 @@ def render_plot(fig, ax, dataset_widgets, fit_layers, annotations,
         (any(dw.get_config()["label"] for dw in dataset_widgets) or fit_layers)
         and not all_hist2d
     )
-    handles1, labels1 = ax.get_legend_handles_labels()
-    handles2, labels2 = (ax2.get_legend_handles_labels() if ax2 is not None
-                         else ([], []))
-    handles, labels = handles1 + handles2, labels1 + labels2
+    # dataset (tab) order, regardless of the axis each series is drawn on
+    legend_entries.sort(key=lambda entry: entry[0])
+    handles = [handle for _, handle, _ in legend_entries]
+    labels  = [label for _, _, label in legend_entries]
     has_legend = has_legend and any(labels)
     if ss.get("legend_show", True) and has_legend:
         leg_kw = dict(

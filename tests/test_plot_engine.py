@@ -1,5 +1,7 @@
 """Tests for pygra.plot_engine: asymmetric error bars and confidence bands."""
 
+from types import SimpleNamespace
+
 import matplotlib
 matplotlib.use("Agg")
 
@@ -172,3 +174,50 @@ class TestErrorStyleRendering:
 ])
 def test_check_mathtext(text, expected):
     assert check_mathtext(text) is expected
+
+
+# ---------------------------------------------------------------------------
+# legend order
+# ---------------------------------------------------------------------------
+
+def legend_texts(widgets, fit_layers=(), right_yaxis=True):
+    fig = Figure()
+    result = render_plot(
+        fig=fig, ax=fig.add_subplot(111), dataset_widgets=widgets,
+        fit_layers=list(fit_layers), annotations=[],
+        style_settings=dict(DEFAULT_STYLE_SETTINGS),
+        axis_settings={"right_yaxis": right_yaxis},
+        legend_pos=None, pct_label_positions=[],
+    )
+    return [t.get_text() for t in result["legend"].get_texts()]
+
+
+class TestLegendOrder:
+    def test_right_axis_series_first_in_order(self, ds):
+        right = FakeDatasetWidget(ds, base_cfg(label="right", use_right_yaxis=True))
+        left = FakeDatasetWidget(ds, base_cfg(label="left"))
+        assert legend_texts([right, left]) == ["right", "left"]
+        assert legend_texts([left, right]) == ["left", "right"]
+
+    def test_errorbars_keep_order_without_duplicates(self, ds):
+        widgets = [
+            FakeDatasetWidget(ds, base_cfg(label="a", dycol=4, use_right_yaxis=True)),
+            FakeDatasetWidget(ds, base_cfg(label="b", dycol=4, error_style="Both")),
+            FakeDatasetWidget(ds, base_cfg(label="c", use_right_yaxis=True)),
+        ]
+        assert legend_texts(widgets) == ["a", "b", "c"]
+
+    @pytest.mark.parametrize("norm", ["count", "probability"])
+    def test_histogram_keeps_its_place(self, ds, norm):
+        hist = FakeDatasetWidget(ds, base_cfg(
+            label="hist", hist_mode=True, hcol=1, hist_bins="auto",
+            hist_nbins=5, hist_norm=norm))
+        line = FakeDatasetWidget(ds, base_cfg(label="line"))
+        assert legend_texts([hist, line], right_yaxis=False) == ["hist", "line"]
+
+    def test_fit_layers_after_series(self, ds):
+        right = FakeDatasetWidget(ds, base_cfg(label="right", use_right_yaxis=True))
+        left = FakeDatasetWidget(ds, base_cfg(label="left"))
+        fit = SimpleNamespace(visible=True, x=[0, 1], y=[0, 1], linestyle="--",
+                              linewidth=1.0, color="#000000", label="fit")
+        assert legend_texts([left, right], [fit]) == ["left", "right", "fit"]

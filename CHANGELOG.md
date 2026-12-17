@@ -12,6 +12,8 @@
 - The left panel is always wide enough to show its controls without a
   horizontal scrollbar; long file names are shortened, with the full name in a
   tooltip
+- Legend entries follow the series tab order also when some series use the right
+  y-axis or are histograms; fit layers come after all the series
 
 ## [0.10.1] - 2026-12-15
 

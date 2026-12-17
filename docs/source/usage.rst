@@ -120,7 +120,7 @@ Right y-axis
 Tick **Right y-axis** in the axis settings of the left panel, then open
 **Appearance** for a series and tick **Use right y-axis**. The right axis has
 its own label, log scale and y min/max, shown only when it is enabled. The
-legend combines entries from both axes.
+legend combines entries from both axes, in tab order.
 
 .. note::
    The right y-axis applies to line/scatter series. Histograms are always
