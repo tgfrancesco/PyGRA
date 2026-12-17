@@ -1,5 +1,18 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- Left panel: draggable splitter between the data area (series tabs and fit
+  layers) and "Axis settings". Its position is saved in the preferences
+
+### Changed
+- The data area and "Axis settings" scroll vertically when they do not fit, so
+  enabling "Right y-axis" no longer shrinks the data area
+- The left panel is always wide enough to show its controls without a
+  horizontal scrollbar; long file names are shortened, with the full name in a
+  tooltip
+
 ## [0.10.1] - 2026-12-15
 
 ### Fixed

@@ -23,6 +23,8 @@ Left panel
 - **Fit & interpolation layers** — lists active fit curves with visibility
   toggle, remove button, and double-click to edit style
 - **Axis settings** — labels, title, log scale, limits
+- **Splitter** — drag the divider above Axis settings to resize the two
+  sections; each one scrolls when it does not fit
 - **Plot** — renders the figure (also Ctrl+Enter)
 - **Double-click on a curve** in the plot to automatically switch to the 
   corresponding series tab in the left panel

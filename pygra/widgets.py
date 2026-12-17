@@ -4,14 +4,91 @@ widgets.py — DatasetWidget: compact per-series panel
 
 import numpy as np
 
+from PyQt5.QtCore import QEvent, QSize, Qt
 from PyQt5.QtWidgets import (
-    QWidget, QVBoxLayout, QGridLayout, QPushButton, QLabel,
-    QSpinBox, QCheckBox, QScrollArea, QFrame,
+    QWidget, QGridLayout, QPushButton, QLabel,
+    QSpinBox, QCheckBox, QScrollArea, QFrame, QSizePolicy, QStyle,
     QMessageBox, QFileDialog, QHBoxLayout, QRadioButton, QButtonGroup,
 )
 
 from .constants import MARKERS, MARKER_LABELS, LINESTYLES, LINESTYLE_LABELS
 from .dialogs import AppearanceDialog, HistAppearanceDialog, Hist2DAppearanceDialog
+
+
+class VerticalScrollArea(QScrollArea):
+    """
+    Scroll area that scrolls vertically only.
+
+    There is no horizontal scrollbar, so the minimum width follows the
+    content (plus room for the vertical scrollbar) and nothing is cut off
+    at the sides.
+
+    Parameters
+    ----------
+    content : QWidget
+        The widget to show; it is resized with the scroll area.
+    min_height : int
+        Minimum height in pixels.
+    min_width : int, optional
+        Lower bound for the minimum width, in pixels.
+    parent : QWidget, optional
+        Parent widget.
+    """
+
+    def __init__(self, content: QWidget, min_height: int, min_width: int = 0,
+                 parent=None):
+        super().__init__(parent)
+        self._min_width = min_width
+        self.setWidgetResizable(True)
+        self.setFrameShape(QFrame.NoFrame)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        self.setMinimumHeight(min_height)
+        self.setWidget(content)
+
+    def minimumSizeHint(self) -> QSize:
+        hint = super().minimumSizeHint()
+        if self.widget() is None:
+            return hint
+        bar = (self.verticalScrollBar().sizeHint().width()
+               + max(0, self.style().pixelMetric(
+                   QStyle.PM_ScrollView_ScrollBarSpacing, None, self)))
+        width = self.widget().minimumSizeHint().width() + bar
+        return QSize(max(width, self._min_width), hint.height())
+
+    def event(self, e) -> bool:
+        # the content's minimum width may have changed
+        if e.type() == QEvent.LayoutRequest:
+            self.updateGeometry()
+        return super().event(e)
+
+
+class ElidedLabel(QLabel):
+    """
+    Bold single-line label that shortens long text with an ellipsis.
+
+    The full text is available as a tooltip, so a long file name does not
+    force a minimum width on the panel.
+    """
+
+    def __init__(self, text: str, parent=None):
+        super().__init__(parent)
+        self._full_text = text
+        self.setTextFormat(Qt.PlainText)
+        self.setToolTip(text)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        font = self.font()
+        font.setBold(True)
+        self.setFont(font)
+        self.setText(text)
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(0, super().minimumSizeHint().height())
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.setText(self.fontMetrics().elidedText(
+            self._full_text, Qt.ElideMiddle, self.width()))
 
 
 class DatasetWidget(QWidget):
@@ -95,19 +172,15 @@ class DatasetWidget(QWidget):
     # ------------------------------------------------------------------
 
     def _build(self):
-        scroll = QScrollArea(self)
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.NoFrame)
-
-        inner  = QWidget()
-        layout = QGridLayout(inner)
+        # no scroll area here: the left panel section scrolls as a whole
+        layout = QGridLayout(self)
         layout.setContentsMargins(4, 4, 4, 4)
         layout.setSpacing(5)
 
         nc = self.dataset.ncols
         nr = self.dataset.nrows
 
-        layout.addWidget(QLabel(f"<b>{self.dataset.name}</b>"), 0, 0, 1, 4)
+        layout.addWidget(ElidedLabel(self.dataset.name), 0, 0, 1, 4)
         layout.addWidget(QLabel(f"{nr} rows, {nc} cols"),       1, 0, 1, 4)
 
         # mode radio buttons
@@ -183,11 +256,6 @@ class DatasetWidget(QWidget):
         # visibility
         self.visible = QCheckBox("visible"); self.visible.setChecked(True)
         layout.addWidget(self.visible, 8, 0, 1, 4)
-
-        scroll.setWidget(inner)
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
-        outer.addWidget(scroll)
 
         self._toggle_mode()
 

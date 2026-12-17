@@ -105,6 +105,7 @@ pygra
 - **Series tabs** — one tab per series (drag to reorder, ✕ to close); each tab has the mode selector (Series / Histogram / Histogram 2D), column selectors, Appearance button and visibility checkbox
 - **Fit & interpolation layers** — active fit curves with visibility toggle, remove button, and double-click to edit style
 - **Axis settings** — labels, title, log scale, limits, optional right y-axis
+- **Splitter** — drag the divider above Axis settings to resize the two sections; each one scrolls when it does not fit
 - **Plot** — renders the figure (also Ctrl+Enter)
 - **Double-click on a curve** in the plot to switch to the corresponding series tab
 

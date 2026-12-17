@@ -15,7 +15,7 @@ from PyQt5.QtWidgets import (
     QDialog, QShortcut, QAction, QPushButton, QFrame,
     QScrollArea, QMenu, QComboBox,
 )
-from PyQt5.QtCore import Qt, QTimer, QUrl
+from PyQt5.QtCore import QByteArray, Qt, QTimer, QUrl
 from PyQt5.QtGui import QKeySequence, QIcon, QDesktopServices
 
 import matplotlib
@@ -34,7 +34,7 @@ from .dialogs import (
     apply_basic_palette, restore_basic_palette,
 )
 from .fitting import FIT_FUNCTIONS, fit_custom, fit_gaussian_curve, fit_exponential_curve
-from .widgets import DatasetWidget
+from .widgets import DatasetWidget, VerticalScrollArea
 from .state import save_state, load_state
 from .preferences import load_prefs, save_prefs, PREFS_PATH
 from .plot_engine import render_plot
@@ -338,7 +338,7 @@ class MainWindow(QMainWindow):
         root.addWidget(splitter)
 
         # ---- LEFT PANEL ----
-        left = QWidget(); left.setMinimumWidth(280); left.setMaximumWidth(500)
+        left = QWidget(); left.setMaximumWidth(500)
         lv = QVBoxLayout(left); lv.setContentsMargins(6, 6, 6, 6); lv.setSpacing(6)
 
         # load button
@@ -346,11 +346,19 @@ class MainWindow(QMainWindow):
         load_btn.clicked.connect(self._load_files)
         lv.addWidget(load_btn)
 
+        # upper section: series and fit layers
+        data_panel = QWidget()
+        dv = QVBoxLayout(data_panel); dv.setContentsMargins(0, 0, 0, 0); dv.setSpacing(6)
+
         self._series_combo = QComboBox()
+        # long series names must not widen the panel
+        self._series_combo.setSizeAdjustPolicy(
+            QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self._series_combo.setMinimumContentsLength(10)
         self._series_combo.setPlaceholderText("Go to series...")
         self._series_combo.setToolTip("Go to series...")
         self._series_combo.currentIndexChanged.connect(self._on_series_combo_changed)
-        lv.addWidget(self._series_combo)
+        dv.addWidget(self._series_combo)
 
         # series tabs
         self.datasets_tab = QTabWidget()
@@ -361,7 +369,7 @@ class MainWindow(QMainWindow):
         self.datasets_tab.tabBar().installEventFilter(self)
         self.datasets_tab.tabCloseRequested.connect(self._close_tab)
         self.datasets_tab.currentChanged.connect(self._on_datasets_tab_changed)
-        lv.addWidget(self.datasets_tab, stretch=1)
+        dv.addWidget(self.datasets_tab, stretch=1)
 
         # fit layer panel
         fit_group = QGroupBox("Fit & interpolation layers")
@@ -377,9 +385,9 @@ class MainWindow(QMainWindow):
         self._fit_layout.addStretch()
         self._fit_scroll.setWidget(self._fit_container)
         fg.addWidget(self._fit_scroll)
-        lv.addWidget(fit_group)
+        dv.addWidget(fit_group)
 
-        # axis settings
+        # lower section: axis settings
         axis_group = QGroupBox("Axis settings")
         ag = QGridLayout(axis_group); ag.setSpacing(4)
         ag.addWidget(QLabel("x label:"), 0, 0); self.xl = QLineEdit(); ag.addWidget(self.xl, 0, 1)
@@ -398,7 +406,21 @@ class MainWindow(QMainWindow):
         self._ymax_right_lbl = QLabel("y max right:"); ag.addWidget(self._ymax_right_lbl, 12, 0); self.ymax_right_edit = QLineEdit(); self.ymax_right_edit.setPlaceholderText("auto"); ag.addWidget(self.ymax_right_edit, 12, 1)
         self.right_yaxis.toggled.connect(self._toggle_right_yaxis_controls)
         self._toggle_right_yaxis_controls(False)
-        lv.addWidget(axis_group)
+        axis_panel = QWidget()
+        av = QVBoxLayout(axis_panel); av.setContentsMargins(0, 0, 0, 0)
+        av.addWidget(axis_group)
+        av.addStretch()
+
+        self._left_splitter = QSplitter(Qt.Vertical)
+        self._left_splitter.addWidget(
+            VerticalScrollArea(data_panel, min_height=160, min_width=268))
+        self._left_splitter.addWidget(
+            VerticalScrollArea(axis_panel, min_height=120, min_width=268))
+        self._left_splitter.setChildrenCollapsible(False)
+        self._left_splitter.setStretchFactor(0, 3)
+        self._left_splitter.setStretchFactor(1, 2)
+        self._left_splitter.setSizes([360, 240])
+        lv.addWidget(self._left_splitter, stretch=1)
 
         # plot button
         plot_btn = QPushButton("Plot")
@@ -536,6 +558,13 @@ class MainWindow(QMainWindow):
         sp = p.get("splitter_pos", 330)
         total = self._splitter.width() or (p.get("window_w", 1200))
         self._splitter.setSizes([sp, max(1, total - sp)])
+        left_state = p.get("left_splitter")
+        if left_state and isinstance(left_state, str):
+            self._left_splitter.restoreState(
+                QByteArray.fromBase64(left_state.encode()))
+            # restoreState() also restores these properties
+            self._left_splitter.setOrientation(Qt.Vertical)
+            self._left_splitter.setChildrenCollapsible(False)
         # restore saved color palette
         saved_palette = p.get("last_basic_palette", "")
         if saved_palette:
@@ -555,6 +584,8 @@ class MainWindow(QMainWindow):
             "window_w":   geo.width(),
             "window_h":   geo.height(),
             "splitter_pos": sizes[0] if sizes else 330,
+            "left_splitter": bytes(
+                self._left_splitter.saveState().toBase64()).decode("ascii"),
         }
 
     def _set_palette(self, name: str):

@@ -19,6 +19,7 @@ DEFAULT_PREFS = {
     "window_w":      1200,
     "window_h":      760,
     "splitter_pos":  330,   # left panel width in pixels
+    "left_splitter": "",    # data / axis settings splitter state (base64)
 
     # style settings (mirrors DEFAULT_STYLE_SETTINGS)
     **DEFAULT_STYLE_SETTINGS,
