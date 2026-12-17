@@ -25,7 +25,7 @@ from matplotlib.backend_bases import MouseButton
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
 
-from .constants import COLORS, DEFAULT_STYLE_SETTINGS
+from .constants import COLORS, DEFAULT_AXIS_COLORS, DEFAULT_STYLE_SETTINGS
 from .dataset import DataSet, apply_transform
 from .dialogs import (
     StyleDialog, TransformDialog, StatsDialog, FitDialog,
@@ -192,6 +192,7 @@ class MainWindow(QMainWindow):
         self._pending_snap = None              # pre-drag snapshot, pushed on release
         self._drag_moved = False
         self._legend_press_pos = None
+        self._axis_colors = dict(DEFAULT_AXIS_COLORS)   # edited in Appearance
         self._last_axis_settings: dict = {}
         self._build_ui()
         self._build_menu()
@@ -872,6 +873,8 @@ class MainWindow(QMainWindow):
             on_duplicate=self._duplicate_series,
             on_replot=self._refresh_series_combo_and_plot,
             on_before_change=self._push_history,
+            get_axis_colors=lambda: dict(self._axis_colors),
+            set_axis_colors=self._set_axis_colors,
         )
         self.dataset_widgets.append(dw)
         self.datasets_tab.addTab(dw, tab_name)
@@ -1289,7 +1292,13 @@ class MainWindow(QMainWindow):
             "logy_right": self.logy_right.isChecked(),
             "ymin_right": self.ymin_right_edit.text(),
             "ymax_right": self.ymax_right_edit.text(),
+            **self._axis_colors,
         }
+
+    def _set_axis_colors(self, colors: dict):
+        """Set the y-axis color options; missing keys get their default."""
+        self._axis_colors = {k: colors.get(k, default)
+                             for k, default in DEFAULT_AXIS_COLORS.items()}
 
     def _apply_axis_settings(self, s: dict):
         self.xl.setText(s.get("xl", ""))
@@ -1304,6 +1313,7 @@ class MainWindow(QMainWindow):
         self.logy_right.setChecked(s.get("logy_right", False))
         self.ymin_right_edit.setText(s.get("ymin_right", ""))
         self.ymax_right_edit.setText(s.get("ymax_right", ""))
+        self._set_axis_colors(s)
         # toggled only fires on a change, so sync visibility explicitly
         self._toggle_right_yaxis_controls(self.right_yaxis.isChecked())
 

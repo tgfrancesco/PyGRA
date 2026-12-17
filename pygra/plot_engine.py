@@ -64,7 +64,8 @@ def render_plot(fig, ax, dataset_widgets, fit_layers, annotations,
         ``"title"`` (str), ``"logx"`` (bool), ``"logy"`` (bool),
         ``"xmin"``, ``"xmax"``, ``"ymin"``, ``"ymax"`` (str, may be "").
         Optional ``"right_yaxis"`` (bool), ``"right_ylabel"`` (str),
-        ``"logy_right"`` (bool), ``"ymin_right"``, ``"ymax_right"`` (str).
+        ``"logy_right"`` (bool), ``"ymin_right"``, ``"ymax_right"`` (str),
+        and the axis colors in :data:`constants.DEFAULT_AXIS_COLORS`.
     legend_pos : tuple or None
         ``(x, y)`` in axes-fraction coordinates for a dragged legend, or
         ``None`` to use the matplotlib ``loc`` setting.
@@ -112,6 +113,8 @@ def render_plot(fig, ax, dataset_widgets, fit_layers, annotations,
         ax.patch.set_visible(False)
         ax.set_zorder(ax2.get_zorder() + 1)
 
+    series_colors = {}      # side -> color of the first series drawn there
+
     legend_entries = []     # (order, handle, label) from both axes
 
     def _record_legend(order, axes):
@@ -129,6 +132,7 @@ def render_plot(fig, ax, dataset_widgets, fit_layers, annotations,
         ds = dw.dataset
         use_right = cfg.get("use_right_yaxis", False)
         target_ax = ax2 if (ax2 is not None and use_right) else ax
+        side = "right" if target_ax is ax2 else "left"
 
         # histogram (1D)
         if cfg["hist_mode"]:
@@ -197,6 +201,8 @@ def render_plot(fig, ax, dataset_widgets, fit_layers, annotations,
                                          fontweight=_pct_fw, clip_on=False)
                     pct_texts.append(txt)
             _record_legend(order, target_ax)
+            if not color_by_value:
+                series_colors.setdefault(side, cfg["color"])
             continue
 
         # 2D histogram
@@ -279,6 +285,7 @@ def render_plot(fig, ax, dataset_widgets, fit_layers, annotations,
                 target_ax.fill_between(x, y - dy, y + dy,
                                        alpha=band_alpha, color=cfg["color"])
         _record_legend(order, target_ax)
+        series_colors.setdefault(side, cfg["color"])
 
     # ---- fit layers ----
     for layer in fit_layers:
@@ -346,6 +353,22 @@ def render_plot(fig, ax, dataset_widgets, fit_layers, annotations,
     if ss["minor_y"] > 0: ax.yaxis.set_minor_locator(AutoMinorLocator(ss["minor_y"]))
     if ss["grid_major"]: ax.grid(True, which="major", alpha=0.35)
     if ss["grid_minor"]: ax.grid(True, which="minor", alpha=0.15, linestyle=":")
+
+    # ---- axis colors ----
+    for side, side_ax in (("left", ax), ("right", ax2)):
+        if side_ax is None:
+            continue
+        color = axis_settings.get(f"{side}_axis_color")
+        if not color and axis_settings.get(f"{side}_axis_auto_color", False):
+            color = series_colors.get(side)
+        if not color:
+            continue
+        side_ax.yaxis.label.set_color(color)
+        side_ax.tick_params(axis="y", which="both", colors=color)
+        # twin axes both draw this spine, one on top of the other
+        for a in (ax, ax2):
+            if a is not None:
+                a.spines[side].set_color(color)
 
     # ---- legend ----
     visible_cfgs = [dw.get_config() for dw in dataset_widgets

@@ -114,18 +114,24 @@ class DatasetWidget(QWidget):
     on_replot : callable, optional
         Called with no arguments whenever a style change requires a
         full replot.
+    get_axis_colors, set_axis_colors : callable, optional
+        Read and write the plot-wide y-axis color options edited in the
+        Appearance dialog (see :data:`constants.DEFAULT_AXIS_COLORS`).
     parent : QWidget, optional
         Parent widget.
     """
 
     def __init__(self, dataset, color: str, on_duplicate=None,
-                 on_replot=None, on_before_change=None, parent=None):
+                 on_replot=None, on_before_change=None,
+                 get_axis_colors=None, set_axis_colors=None, parent=None):
         super().__init__(parent)
         self.dataset      = dataset
         self.on_duplicate = on_duplicate
         self.on_replot    = on_replot   # callable: triggers a full replot
         # callable: called right before a user change (undo snapshot)
         self.on_before_change = on_before_change
+        self.get_axis_colors = get_axis_colors
+        self.set_axis_colors = set_axis_colors
         self._mode = "series"
 
         # series style
@@ -338,10 +344,13 @@ class DatasetWidget(QWidget):
                     self.on_replot()
         else:
             cfg = dict(self._series_style)
-            dlg = AppearanceDialog(cfg, self)
+            axis_colors = self.get_axis_colors() if self.get_axis_colors else None
+            dlg = AppearanceDialog(cfg, self, axis_colors=axis_colors)
             if dlg.exec_():
                 self._before_change()
                 self._series_style.update(dlg.get_config())
+                if self.set_axis_colors:
+                    self.set_axis_colors(dlg.get_axis_colors())
                 if self.on_replot:
                     self.on_replot()
 

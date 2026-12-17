@@ -124,3 +124,73 @@ def test_mainwindow_roundtrip_keeps_inactive_mode_styles(qapp, tmp_path):
     assert restored._series_style["color"] == "#ff0000"
     assert restored._hist_style["hist_nbins"] == 42
     assert restored._hist_style["color"] == "#00ff00"
+
+
+AXIS_COLORS = {"left_axis_auto_color": True, "left_axis_color": None,
+               "right_axis_auto_color": False, "right_axis_color": "#123456"}
+
+
+def test_axis_colors_roundtrip(qapp, tmp_path):
+    from pygra.mainwindow import MainWindow
+
+    win = MainWindow()
+    win._set_axis_colors(AXIS_COLORS)
+    path = tmp_path / "s.json"
+    save_state(str(path), [], win._get_axis_settings(), win.style_settings)
+
+    other = MainWindow()
+    other._load_state_from_path(str(path))
+    assert other._axis_colors == AXIS_COLORS
+
+
+def test_old_session_gets_default_axis_colors(qapp, tmp_path):
+    from pygra.constants import DEFAULT_AXIS_COLORS
+    from pygra.mainwindow import MainWindow
+
+    path = tmp_path / "old.json"
+    path.write_text('{"version": "0.10.1", "series": [], '
+                    '"axis_settings": {"xl": "time"}, "annotations": []}')
+    settings = load_state(str(path))["axis_settings"]
+    assert settings == {"xl": "time", **DEFAULT_AXIS_COLORS}
+
+    win = MainWindow()
+    win._set_axis_colors(AXIS_COLORS)
+    win._load_state_from_path(str(path))
+    assert win._axis_colors == DEFAULT_AXIS_COLORS
+
+
+def test_axis_colors_from_appearance_undo_redo(qapp, monkeypatch):
+    from pygra import widgets
+    from pygra.constants import DEFAULT_AXIS_COLORS
+    from pygra.mainwindow import MainWindow
+
+    class AcceptedDialog(widgets.AppearanceDialog):
+        def exec_(self):
+            self.axis_auto["left"].setChecked(True)
+            self._set_axis_color("right", "#123456")
+            return 1
+
+    monkeypatch.setattr(widgets, "AppearanceDialog", AcceptedDialog)
+    win = MainWindow()
+    ds = make_dataset(np.arange(30.0).reshape(5, 6))
+    win.datasets.append(ds)
+    win._add_dataset_widget(ds)._open_appearance()
+    assert win._axis_colors == AXIS_COLORS
+    win._undo()
+    assert win._axis_colors == DEFAULT_AXIS_COLORS
+    win._redo()
+    assert win._axis_colors == AXIS_COLORS
+
+
+def test_appearance_axis_color_picker(qapp, monkeypatch):
+    from pygra import dialogs_style
+
+    dlg = dialogs_style.AppearanceDialog({})
+    monkeypatch.setattr(dialogs_style, "pick_color", lambda current, parent: current)
+    dlg.axis_color_btn["left"].click()      # cancelled
+    assert dlg.get_axis_colors()["left_axis_color"] is None
+    monkeypatch.setattr(dialogs_style, "pick_color", lambda current, parent: "#000000")
+    dlg.axis_color_btn["left"].click()
+    assert dlg.get_axis_colors()["left_axis_color"] == "#000000"
+    dlg.axis_reset_btn["left"].click()
+    assert dlg.get_axis_colors()["left_axis_color"] is None

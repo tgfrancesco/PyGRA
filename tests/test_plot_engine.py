@@ -221,3 +221,77 @@ class TestLegendOrder:
         fit = SimpleNamespace(visible=True, x=[0, 1], y=[0, 1], linestyle="--",
                               linewidth=1.0, color="#000000", label="fit")
         assert legend_texts([left, right], [fit]) == ["left", "right", "fit"]
+
+
+# ---------------------------------------------------------------------------
+# axis colors
+# ---------------------------------------------------------------------------
+
+def render_axes(widgets, **axis_settings):
+    fig = Figure()
+    ax = fig.add_subplot(111)
+    result = render_plot(
+        fig=fig, ax=ax, dataset_widgets=widgets, fit_layers=[], annotations=[],
+        style_settings={**DEFAULT_STYLE_SETTINGS, "minor_y": 2},
+        axis_settings={"right_yaxis": True, "yl": "L", "right_ylabel": "R",
+                       **axis_settings},
+        legend_pos=None, pct_label_positions=[],
+    )
+    fig.canvas.draw()
+    return ax, result["ax2"]
+
+
+def axis_colors(axes, side):
+    """Set of colors used by the label, ticks, tick labels and spine."""
+    ticks = axes.yaxis.get_major_ticks() + axes.yaxis.get_minor_ticks()
+    line = "tick2line" if side == "right" else "tick1line"
+    label = "label2" if side == "right" else "label1"
+    artists = [getattr(t, line) for t in ticks] + [getattr(t, label) for t in ticks]
+    colors = {matplotlib.colors.to_hex(a.get_color()) for a in artists}
+    colors.add(matplotlib.colors.to_hex(axes.yaxis.label.get_color()))
+    colors.add(matplotlib.colors.to_hex(axes.spines[side].get_edgecolor()))
+    return colors
+
+
+class TestAxisColors:
+    @pytest.fixture
+    def widgets(self, ds):
+        return [
+            FakeDatasetWidget(ds, base_cfg(color="#111111")),
+            FakeDatasetWidget(ds, base_cfg(color="#ff0000", use_right_yaxis=True)),
+            FakeDatasetWidget(ds, base_cfg(color="#00ff00", use_right_yaxis=True)),
+        ]
+
+    def test_default_is_unchanged(self, widgets):
+        ax, ax2 = render_axes(widgets)
+        assert axis_colors(ax, "left") == {"#000000"}
+        assert axis_colors(ax2, "right") == {"#000000"}
+
+    def test_right_axis_follows_first_series(self, widgets):
+        ax, ax2 = render_axes(widgets, right_axis_auto_color=True)
+        assert axis_colors(ax2, "right") == {"#ff0000"}
+        assert axis_colors(ax, "left") == {"#000000"}
+        # ax is drawn above ax2, so its right spine is the visible one
+        assert matplotlib.colors.to_hex(ax.spines["right"].get_edgecolor()) == "#ff0000"
+
+        _, ax2 = render_axes(widgets[::-1], right_axis_auto_color=True)
+        assert axis_colors(ax2, "right") == {"#00ff00"}
+
+    def test_hidden_series_is_ignored(self, widgets):
+        widgets[1]._cfg["visible"] = False
+        _, ax2 = render_axes(widgets, right_axis_auto_color=True)
+        assert axis_colors(ax2, "right") == {"#00ff00"}
+
+    def test_left_axis_follows_series(self, widgets):
+        ax, ax2 = render_axes(widgets, left_axis_auto_color=True)
+        assert axis_colors(ax, "left") == {"#111111"}
+        assert axis_colors(ax2, "right") == {"#000000"}
+
+    def test_manual_color_wins(self, widgets):
+        _, ax2 = render_axes(widgets, right_axis_auto_color=True,
+                             right_axis_color="#0000ff")
+        assert axis_colors(ax2, "right") == {"#0000ff"}
+
+    def test_auto_without_series_keeps_default(self, widgets):
+        _, ax2 = render_axes(widgets[:1], right_axis_auto_color=True)
+        assert axis_colors(ax2, "right") == {"#000000"}

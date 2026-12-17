@@ -5,6 +5,10 @@
 ### Added
 - Left panel: draggable splitter between the data area (series tabs and fit
   layers) and "Axis settings". Its position is saved in the preferences
+- Axis colors: each y-axis (left, right) can take the color of its first series
+  in tab order ("Color axis like its series") or a color chosen manually, which
+  has priority. The options are in Appearance (Series mode), are off by default,
+  and are covered by undo/redo and saved in sessions
 
 ### Changed
 - The data area and "Axis settings" scroll vertically when they do not fit, so

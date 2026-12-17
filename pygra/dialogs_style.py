@@ -12,7 +12,7 @@ from PyQt5.QtWidgets import (
 from PyQt5.QtGui import QColor
 
 from .constants import (
-    DEFAULT_STYLE_SETTINGS, PLOT_THEMES,
+    DEFAULT_AXIS_COLORS, DEFAULT_STYLE_SETTINGS, PLOT_THEMES,
     LINESTYLES, LINESTYLE_LABELS, MARKERS, MARKER_LABELS,
 )
 
@@ -330,11 +330,16 @@ class AppearanceDialog(QDialog):
         ``"markersize"``, ``"color"``, ``"face_color"``.
     parent : QWidget, optional
         Parent widget.
+    axis_colors : dict, optional
+        Current y-axis color options (see
+        :data:`constants.DEFAULT_AXIS_COLORS`).  They belong to the plot,
+        not to the series; read them back with :meth:`get_axis_colors`.
     """
 
-    def __init__(self, cfg: dict, parent=None):
+    def __init__(self, cfg: dict, parent=None, axis_colors: "dict | None" = None):
         super().__init__(parent)
         self.setWindowTitle("Appearance")
+        self._axis_colors = {**DEFAULT_AXIS_COLORS, **(axis_colors or {})}
         self._color      = cfg.get("color",      "#1f77b4")
         self._face_color = cfg.get("face_color", "#1f77b4")
         self._cfg = dict(cfg)
@@ -400,6 +405,34 @@ class AppearanceDialog(QDialog):
         self.use_right_yaxis.setChecked(self._cfg.get("use_right_yaxis", False))
         form.addRow("", self.use_right_yaxis)
 
+        # y-axis colors (shared by the whole plot)
+        sep = QFrame(); sep.setFrameShape(QFrame.HLine); sep.setFrameShadow(QFrame.Sunken)
+        form.addRow(sep)
+        self.axis_auto = {}         # side -> QCheckBox
+        self.axis_color_btn = {}    # side -> QPushButton
+        self.axis_reset_btn = {}    # side -> QPushButton
+        for side in ("left", "right"):
+            chk = QCheckBox("Color axis like its series")
+            chk.setChecked(self._axis_colors[f"{side}_axis_auto_color"])
+            chk.setToolTip("Use the color of the first series (in tab order) "
+                           "drawn on this axis.\n"
+                           "An axis color chosen below takes priority.")
+            self.axis_auto[side] = chk
+            form.addRow(f"{side.capitalize()} y-axis:", chk)
+
+            btn = QPushButton()
+            btn.clicked.connect(lambda _, s=side: self._pick_axis_color(s))
+            reset = QPushButton("Default")
+            reset.setToolTip("Remove the axis color chosen manually")
+            reset.clicked.connect(lambda _, s=side: self._set_axis_color(s, None))
+            self.axis_color_btn[side] = btn
+            self.axis_reset_btn[side] = reset
+            row = QHBoxLayout()
+            row.addWidget(btn, stretch=1)
+            row.addWidget(reset)
+            form.addRow("Axis color:", row)
+            self._set_axis_color(side, self._axis_colors[f"{side}_axis_color"])
+
         layout.addLayout(form)
         btns = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         btns.accepted.connect(self.accept)
@@ -412,6 +445,38 @@ class AppearanceDialog(QDialog):
             f"border-radius: 4px; min-width: 80px; padding: 4px;"
         )
         btn.setText(color)
+
+    def _set_axis_color(self, side: str, color: "str | None"):
+        self._axis_colors[f"{side}_axis_color"] = color
+        btn = self.axis_color_btn[side]
+        if color:
+            self._refresh_btn(btn, color)
+        else:
+            btn.setStyleSheet("")
+            btn.setText("default")
+        self.axis_reset_btn[side].setEnabled(bool(color))
+
+    def _pick_axis_color(self, side: str):
+        # pick_color() returns its argument on cancel and a hex string
+        # otherwise: "black" tells a cancel apart from choosing #000000
+        current = self._axis_colors[f"{side}_axis_color"] or "black"
+        new_color = pick_color(current, self)
+        if new_color != current:
+            self._set_axis_color(side, new_color)
+
+    def get_axis_colors(self) -> dict:
+        """
+        Return the y-axis color options chosen by the user.
+
+        Returns
+        -------
+        dict
+            Same keys as :data:`constants.DEFAULT_AXIS_COLORS`.
+        """
+        colors = dict(self._axis_colors)
+        for side, chk in self.axis_auto.items():
+            colors[f"{side}_axis_auto_color"] = chk.isChecked()
+        return colors
 
     def _pick(self, target):
         current = self._color if target == "line" else self._face_color

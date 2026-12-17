@@ -5,6 +5,8 @@ state.py — save and load application state as JSON
 import json
 import numpy as np
 
+from .constants import DEFAULT_AXIS_COLORS
+
 
 def save_state(path: str, dataset_widgets: list, axis_settings: dict,
                style_settings: dict, annotations: list | None = None):
@@ -19,7 +21,8 @@ def save_state(path: str, dataset_widgets: list, axis_settings: dict,
         All active series panels.  Each widget's dataset data and visual
         configuration are included in the output.
     axis_settings : dict
-        Axis labels, title, log-scale flags, and manual axis-limit strings
+        Axis labels, title, log-scale flags, axis colors, and manual
+        axis-limit strings
         as returned by ``MainWindow._get_axis_settings()``.
     style_settings : dict
         Global plot style settings (font sizes, grid, theme, DPI, legend).
@@ -79,6 +82,8 @@ def load_state(path: str) -> dict:
         v0.10.1 or later, ``"series_style"``, ``"hist_style"``, and
         ``"hist2d_style"``.  The ``"data"``
         value inside each series entry is a 2-D ``numpy.ndarray``.
+        Axis colors missing from older files are set to
+        :data:`constants.DEFAULT_AXIS_COLORS`.
 
     Raises
     ------
@@ -93,4 +98,6 @@ def load_state(path: str) -> dict:
         state = json.load(f)
     for s in state["series"]:
         s["data"] = np.array(s["data"])
+    state["axis_settings"] = {**DEFAULT_AXIS_COLORS,
+                              **state.get("axis_settings", {})}
     return state

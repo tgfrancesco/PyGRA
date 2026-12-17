@@ -64,3 +64,13 @@ DEFAULT_STYLE_SETTINGS = {
     "legend_ncols":        1,
     "legend_handlelength": 2.0,
 }
+
+# Color of each y-axis (label, ticks, spine).  An explicit "*_axis_color"
+# (hex string) wins over "*_axis_auto_color", which follows the first series
+# drawn on that axis.  Stored together with the other axis settings.
+DEFAULT_AXIS_COLORS = {
+    "left_axis_auto_color":  False,
+    "left_axis_color":       None,
+    "right_axis_auto_color": False,
+    "right_axis_color":      None,
+}

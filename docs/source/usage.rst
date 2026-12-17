@@ -126,6 +126,18 @@ legend combines entries from both axes, in tab order.
    The right y-axis applies to line/scatter series. Histograms are always
    drawn on the left axis.
 
+Axis colors
+~~~~~~~~~~~
+
+**Appearance** (Series mode) has two options for each y-axis. They apply to
+the whole plot, whichever series you open them from:
+
+- **Color axis like its series** — label, ticks, tick labels and spine take
+  the color of the series drawn on that axis. With several series, the first
+  one in tab order is used. Off by default.
+- **Axis color** — a color chosen manually, which takes priority over the
+  automatic one. **Default** removes it.
+
 Error bars and confidence bands
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
