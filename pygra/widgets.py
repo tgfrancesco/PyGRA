@@ -117,13 +117,17 @@ class DatasetWidget(QWidget):
     get_axis_colors, set_axis_colors : callable, optional
         Read and write the plot-wide y-axis color options edited in the
         Appearance dialog (see :data:`constants.DEFAULT_AXIS_COLORS`).
+    is_right_yaxis_on : callable, optional
+        Returns whether the right y-axis is enabled; its color options are
+        hidden in the Appearance dialog when it is not.
     parent : QWidget, optional
         Parent widget.
     """
 
     def __init__(self, dataset, color: str, on_duplicate=None,
                  on_replot=None, on_before_change=None,
-                 get_axis_colors=None, set_axis_colors=None, parent=None):
+                 get_axis_colors=None, set_axis_colors=None,
+                 is_right_yaxis_on=None, parent=None):
         super().__init__(parent)
         self.dataset      = dataset
         self.on_duplicate = on_duplicate
@@ -132,6 +136,7 @@ class DatasetWidget(QWidget):
         self.on_before_change = on_before_change
         self.get_axis_colors = get_axis_colors
         self.set_axis_colors = set_axis_colors
+        self.is_right_yaxis_on = is_right_yaxis_on
         self._mode = "series"
 
         # series style
@@ -345,7 +350,9 @@ class DatasetWidget(QWidget):
         else:
             cfg = dict(self._series_style)
             axis_colors = self.get_axis_colors() if self.get_axis_colors else None
-            dlg = AppearanceDialog(cfg, self, axis_colors=axis_colors)
+            right_yaxis = bool(self.is_right_yaxis_on and self.is_right_yaxis_on())
+            dlg = AppearanceDialog(cfg, self, axis_colors=axis_colors,
+                                   right_yaxis=right_yaxis)
             if dlg.exec_():
                 self._before_change()
                 self._series_style.update(dlg.get_config())

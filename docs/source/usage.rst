@@ -134,7 +134,9 @@ Axis colors
 ~~~~~~~~~~~
 
 **Appearance** (Series mode) has two options for each y-axis. They apply to
-the whole plot, whichever series you open them from:
+the whole plot, whichever series you open them from. Those of the right axis
+are shown only when **Right y-axis** is on; their values are kept when it is
+off.
 
 - **Color axis like its series** — label, ticks, tick labels and spine take
   the color of the series drawn on that axis. With several series, the first

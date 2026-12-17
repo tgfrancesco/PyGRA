@@ -8,7 +8,8 @@
 - Axis colors: each y-axis (left, right) can take the color of its first series
   in tab order ("Color axis like its series") or a color chosen manually, which
   has priority. The options are in Appearance (Series mode), are off by default,
-  and are covered by undo/redo and saved in sessions
+  and are covered by undo/redo and saved in sessions. Those of the right axis
+  are shown only when "Right y-axis" is on, and keep their values when it is off
 - Style settings: "Major tick spacing y (right)" and "Minor ticks y (right)" for
   the right y-axis, available when it is enabled and ignored when "Log y right"
   is on. The grid still follows the left axis

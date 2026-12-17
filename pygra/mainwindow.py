@@ -875,6 +875,7 @@ class MainWindow(QMainWindow):
             on_before_change=self._push_history,
             get_axis_colors=lambda: dict(self._axis_colors),
             set_axis_colors=self._set_axis_colors,
+            is_right_yaxis_on=self.right_yaxis.isChecked,
         )
         self.dataset_widgets.append(dw)
         self.datasets_tab.addTab(dw, tab_name)

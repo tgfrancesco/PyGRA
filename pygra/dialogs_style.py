@@ -347,12 +347,17 @@ class AppearanceDialog(QDialog):
         Current y-axis color options (see
         :data:`constants.DEFAULT_AXIS_COLORS`).  They belong to the plot,
         not to the series; read them back with :meth:`get_axis_colors`.
+    right_yaxis : bool, optional
+        Whether the right y-axis is enabled.  When it is not, its color
+        options are hidden but :meth:`get_axis_colors` keeps their values.
     """
 
-    def __init__(self, cfg: dict, parent=None, axis_colors: "dict | None" = None):
+    def __init__(self, cfg: dict, parent=None, axis_colors: "dict | None" = None,
+                 right_yaxis: bool = False):
         super().__init__(parent)
         self.setWindowTitle("Appearance")
         self._axis_colors = {**DEFAULT_AXIS_COLORS, **(axis_colors or {})}
+        self._right_yaxis = right_yaxis
         self._color      = cfg.get("color",      "#1f77b4")
         self._face_color = cfg.get("face_color", "#1f77b4")
         self._cfg = dict(cfg)
@@ -445,6 +450,11 @@ class AppearanceDialog(QDialog):
             row.addWidget(reset)
             form.addRow("Axis color:", row)
             self._set_axis_color(side, self._axis_colors[f"{side}_axis_color"])
+            if side == "right":
+                # the dialog is modal, so this cannot change while it is open
+                for w in (form.labelForField(chk), chk,
+                          form.labelForField(row), btn, reset):
+                    w.setVisible(self._right_yaxis)
 
         layout.addLayout(form)
         btns = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)

@@ -146,7 +146,7 @@ Tick **Right y-axis** in the axis settings of the left panel, then open **Appear
 
 ### Axis colors
 
-**Appearance** (Series mode) has two options for each y-axis. They apply to the whole plot, whichever series you open them from:
+**Appearance** (Series mode) has two options for each y-axis. They apply to the whole plot, whichever series you open them from. Those of the right axis are shown only when **Right y-axis** is on; their values are kept when it is off.
 
 - **Color axis like its series** — label, ticks, tick labels and spine take the color of the series drawn on that axis. With several series, the first one in tab order is used. Off by default.
 - **Axis color** — a color chosen manually, which takes priority over the automatic one. **Default** removes it.

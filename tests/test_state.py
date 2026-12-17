@@ -255,3 +255,44 @@ def test_style_dialog_right_axis_ticks_undo_redo(qapp, monkeypatch):
     win.right_yaxis.setChecked(True)
     win._open_style()
     assert enabled == [(False, False), (True, True)]
+
+
+def test_right_axis_colors_hidden_when_axis_is_off(qapp, monkeypatch, tmp_path):
+    from pygra import widgets
+    from pygra.mainwindow import MainWindow
+
+    seen = []
+
+    class AcceptedDialog(widgets.AppearanceDialog):
+        def exec_(self):
+            seen.append({
+                side: {not w.isHidden() for w in (self.axis_auto[side],
+                                                  self.axis_color_btn[side],
+                                                  self.axis_reset_btn[side])}
+                for side in ("left", "right")})
+            return 1
+
+    monkeypatch.setattr(widgets, "AppearanceDialog", AcceptedDialog)
+    win = MainWindow()
+    ds = make_dataset(np.arange(30.0).reshape(5, 6))
+    win.datasets.append(ds)
+    dw = win._add_dataset_widget(ds)
+    colors = {"left_axis_auto_color": False, "left_axis_color": None,
+              "right_axis_auto_color": True, "right_axis_color": "#123456"}
+    win._set_axis_colors(colors)
+
+    # accept the dialog with the right axis on, off and on again
+    for on in (True, False, True):
+        win.right_yaxis.setChecked(on)
+        dw._open_appearance()
+        assert seen[-1] == {"left": {True}, "right": {on}}
+        assert win._axis_colors == colors
+
+    # saved in the session even when the axis is off
+    win.right_yaxis.setChecked(False)
+    path = tmp_path / "s.json"
+    save_state(str(path), [], win._get_axis_settings(), win.style_settings)
+    win._set_axis_colors({})
+    win._load_state_from_path(str(path))
+    assert not win.right_yaxis.isChecked()
+    assert win._axis_colors == colors
